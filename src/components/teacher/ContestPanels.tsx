@@ -236,7 +236,7 @@ export function JudgingPanel({
                     <span className="text-[11px] font-bold">{mine ? <span className="text-emerald-600">✅ {mine.total}</span> : <span className="text-slate-300">미심사</span>}</span>
                   </div>
                   <p className="truncate text-xs text-slate-500">{s.oneLiner}</p>
-                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · AI 요청 {s.vibeCount ?? 0}회{aiScores[s.projectId] ? " · 🤖1차" : ""}</p>
+                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · {s.chatLog ? `채팅 기록 ${s.chatLog.length.toLocaleString()}자` : `AI 요청 ${s.vibeCount ?? 0}회`}{aiScores[s.projectId] ? " · 🤖1차" : ""}</p>
                 </button>
               );
             })}
@@ -410,6 +410,12 @@ function EntryDetail({
           )}
         </Card>
 
+        {project.submission?.chatLog ? (
+          <Card className="max-h-[70vh] overflow-y-auto text-sm">
+            <p className="mb-2 font-black">3. AI 협업 과정 — Canva AI 채팅 기록 ({project.submission.chatLog.length.toLocaleString()}자)</p>
+            <pre className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700">{project.submission.chatLog}</pre>
+          </Card>
+        ) : (
         <Card className="max-h-[70vh] overflow-y-auto text-sm">
           <p className="mb-2 font-black">3. AI 협업 과정 — 스튜디오 요청 {logs.length}회 · 검토 메모 {reviewed}회</p>
           <ol className="space-y-2">
@@ -429,6 +435,7 @@ function EntryDetail({
             {logs.length === 0 && <li className="text-slate-400">스튜디오 기록이 없어요.</li>}
           </ol>
         </Card>
+        )}
       </div>
 
       <Card>

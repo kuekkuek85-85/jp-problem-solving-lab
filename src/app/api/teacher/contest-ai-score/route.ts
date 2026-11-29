@@ -16,7 +16,7 @@ const SYSTEM = `너는 중학교 '인공지능 프로그래밍 대회(주제: �
 ${CONTEST_RUBRIC.map((r) => `- ${r.id} (${r.label}, 상 ${r.scores.high}/중 ${r.scores.mid}/하 ${r.scores.low}): ${r.desc}`).join("\n")}
 
 [원칙]
-- 제공된 기록(문제 정의·설계도·AI 검토 답변·스튜디오 프롬프트와 학생 검토 메모·최종 HTML·출처·개선 요약)에만 근거한다. 추측·과장 금지.
+- 제공된 기록(문제 정의·설계도·AI 검토 답변·스튜디오 프롬프트와 학생 검토 메모 또는 Canva AI 채팅 기록·최종 HTML·출처·개선 요약)에만 근거한다. 추측·과장 금지.
 - 구현 기술의 난이도(API·DB 등)는 평가하지 않는다. 문제 해결 과정과 AI 결과에 대한 비판적 검토를 중심으로 본다.
 - aiCollab(AI 협업 과정)은 프롬프트가 단계적인지, 학생이 결과를 확인하고 자기 판단으로 고쳤는지(검토 메모)를 본다. AI에게 한 번에 통째로 맡기고 검토가 없으면 낮게.
 - userCentered는 최종 HTML에서 실제 접근성 배려(글자 크기·대비·대체 텍스트·키보드·음성 등)와 핵심 기능 작동 가능성을 본다.
@@ -52,7 +52,9 @@ export async function POST(req: Request) {
       `[수용 기준] ${(prd.acceptanceCriteria ?? "").replace(/\n/g, " / ") || "-"}`,
       `[윤리 체크] 개인정보=${prd.ethicsCheck?.privacy?.note || "-"} / 저작권=${prd.ethicsCheck?.copyright?.note || "-"} / 공정성=${prd.ethicsCheck?.fairness?.note || "-"}`,
       `[AI 검토 Q&A] ${(p.grillme?.questions ?? []).map((q, i) => `Q:${q.text} A:${p.grillme.answers[i] ?? "-"}`).join(" | ") || "-"}`,
-      `[스튜디오 요청 ${logs.length}회]`,
+      ...(p.submission?.chatLog
+        ? [`[Canva AI 채팅 기록(학생 요청과 AI 답, 발췌)]\n${String(p.submission.chatLog).slice(0, 24000)}`]
+        : [`[스튜디오 요청 ${logs.length}회]`]),
       ...logs.map((l) => `- ${l.n}. 요청: ${l.prompt.slice(0, 400)}\n  학생 검토 메모: ${l.review?.trim() ? l.review.slice(0, 400) : "(없음)"}`),
       `[출처] ${p.submission?.sources || "-"}`,
       `[검토·개선 요약] ${p.submission?.reviewNote || "-"}`,

@@ -34,9 +34,18 @@ export const isTrainingLab = (sessionCode: string) => TRAINING_LAB_IDS.has(sessi
 
 // ── 교내 대회(2026 인공지능 프로그래밍 대회, 11/30) ─────────────────────
 // 학생용(main)·교사 연수와 완전히 분리된 sessions/{CONTEST_LAB_ID}. 학번(1~3학년)+이름으로 입장.
-// AI는 외부 도구 대신 플랫폼 안 '바이브 코딩 스튜디오'(OpenAI → 실패 시 Gemini)를 쓰고 모든 프롬프트가 저장된다.
+// 구현 AI: CONTEST_USE_VIBE_STUDIO에 따라 외부 Canva AI(현재) 또는 플랫폼 안 '바이브 코딩 스튜디오'(OpenAI → 실패 시 Gemini).
+// 설계 단계 AI(분석·검토 등)는 계속 플랫폼에서 OpenAI 우선으로 쓴다.
 export const CONTEST_LAB_ID = "contest2026";
 export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
+// 대회 구현 도구. false = 외부 Canva AI(학급 초대로 Pro)로 구현하고 채팅 기록·게시 링크·HTML 코드를 제출.
+// true = 연구소 안의 바이브 코딩 스튜디오(VibeStudio — 응답 속도 개선 후 다시 쓸 예정, 코드는 보존).
+export const CONTEST_USE_VIBE_STUDIO = false;
+export const CONTEST_CANVA_INVITE_URL =
+  "https://www.canva.com/brand/join?token=9hC_gUJ0zOfrXKY8qdboKw&brandingVariant=edu&invitationDestinationType=group";
+// 교사가 미리 만들어 둔 Microsoft 계정(학번 5자리). 비밀번호는 감독 교사가 현장에서 안내(저장소에 두지 않음).
+export const contestCanvaAccount = (studentNo: string) => `test26${studentNo}@jangpyung.sen.ms.kr`;
+export const contestUsesStudio = (sessionCode: string) => isContestLab(sessionCode) && CONTEST_USE_VIBE_STUDIO;
 // 같은 날(11/30) 대회(15~17시)와 학부모 연수(19~21시)가 이어지므로 기본 화면을 시각으로 나눈다.
 // - 이 시각 전: 로그인 기본 탭 '🏆 대회 참가', 교사 대시보드 기본 모드 '🏆 대회'
 // - 그 이후 ~ 연수 당일 끝: 로그인 기본 탭 '이름으로 입장(연수)', 교사 대시보드 '교사 연수용(학부모 세션)'
@@ -703,7 +712,7 @@ export const SEED_REQUESTS_CONTEST: SeedRequest[] = [
     summary: `대회 주제: 배리어 프리(Barrier Free)
 장애·나이·언어·상황 때문에 생기는 '벽(barrier)'을 찾아, 누구나 쉽고 편리하게 쓸 수 있는 웹앱으로 해결하세요.
 예) 시각·청각·지체·발달장애, 어르신, 다문화 친구, 다친 친구, 처음 온 방문객 …
-규칙: 오픈북 · 플랫폼 AI 스튜디오만 사용 · 참고 자료는 출처 명시 · AI 결과는 검토·수정해서 사용`,
+규칙: 오픈북 · 생성형 AI는 학급 Canva AI만 사용 · 참고 자료는 출처 명시 · AI 결과는 검토·수정해서 사용`,
     difficulty: "growing",
     hidden: true,
   },
@@ -713,10 +722,10 @@ export const SEED_SLIDES_CONTEST: string[] = [
   `# 🏆 2026 인공지능 프로그래밍 대회
 - 일시: 11. 30.(월) 15:00~17:00 · 장소: 미래관 2층 이룸
 - 주어진 주제의 문제를 **문제 정의 → 기획·설계 → 바이브 코딩 구현 → 검토·개선** 으로 해결해요.
-- 모든 과정(프롬프트 포함)이 자동으로 기록·제출돼요.`,
+- 설계는 연구소에서, 구현은 **Canva AI**로! 마지막에 **게시 링크 · HTML 코드 · 채팅 기록**을 제출해요.`,
 
   `# 📖 대회 규칙 (오픈북)
-- 생성형 AI는 **플랫폼 안 「바이브 코딩 스튜디오」만** 사용해요. (외부 AI 사용 금지)
+- 생성형 AI는 **학급 Canva AI만** 사용해요. (다른 AI 사용 금지)
 - 인터넷 검색은 가능 — 참고한 자료는 **반드시 출처**를 적어요.
 - AI 결과를 그대로 쓰지 말고, **확인하고 고친 이유**를 남겨요. (Human in the loop)
 - 이름·전화번호 같은 **개인정보는 AI에 넣지 않아요.**`,
@@ -725,14 +734,15 @@ export const SEED_SLIDES_CONTEST: string[] = [
 1. 🔎 **문제 정의** — 누가 · 언제 · 무엇 때문에 불편한가
 2. 📐 **기획·설계** — 핵심 기능 · 화면 · 수용 기준(성공 기준)
 3. 🔥 **AI 검토** — AI 질문에 답하며 설계도 다듬기
-4. ⚡ **바이브 코딩 스튜디오** — 단계적으로 요청 → 미리보기 → 검토 메모
-5. ✅ **검토·개선 → 제출** — 출처와 개선 내용까지 적고 제출`,
+4. 🎨 **Canva AI로 구현** — 설계서 붙여넣기 → 미리보기 확인 → 대화로 고치기
+5. ✅ **제출** — 게시 링크 · HTML 코드 · 채팅 기록 전체 → 감독 선생님 검사`,
 
-  `# ⚡ 바이브 코딩 스튜디오 사용법
-- 한 번에 다 만들지 말고 **작게, 단계적으로** 요청해요.
-- AI가 고친 화면을 **오른쪽 미리보기**에서 직접 눌러 확인해요.
-- 각 요청 아래 **「내가 확인한 것·고친 이유」** 를 적어요 → 심사 30점(AI 협업 과정)
-- 마음에 안 들면 이전 버전으로 **되돌리기** 할 수 있어요.`,
+  `# 🎨 Canva AI 사용법
+- 구현 단계의 **초대 링크** → Microsoft로 계속하기 → 내 계정(test26학번@…)으로 로그인
+- Canva AI에서 **코드(Code)** 로 만들기 → 「세 파일 한 번에 복사」 내용을 붙여넣어 보내기
+- 미리보기를 직접 눌러 확인하고, **작게·하나씩** 고쳐 달라고 요청해요.
+- 왜 그렇게 고쳤는지가 **채팅 기록**에 남아요 → 심사 30점(AI 협업 과정)
+- 완성하면 **게시(공유) 링크 · 코드 전체 · 채팅창 전체**를 복사해 제출해요.`,
 
   `# 📊 심사 기준 (100점)
 - 문제 정의 20 · 기획 및 설계 20 · **AI 협업 과정 30** · 사용자 중심 구현 20 · 디지털·AI 윤리 10

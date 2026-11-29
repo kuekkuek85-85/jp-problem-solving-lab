@@ -9,7 +9,7 @@ import { Button, Card, Input, Textarea } from "@/components/ui";
 import { HtmlArtifactButton } from "@/components/HtmlArtifact";
 import { AcceptanceChecklist } from "./AcceptanceChecklist";
 import { MAX_INLINE_HTML_BYTES, MAX_UPLOAD_BYTES, isHtmlFile, uploadSubmissionFile } from "@/lib/upload";
-import { isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
+import { contestUsesStudio, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
 import { StampCelebration } from "./StampCelebration";
 
 export function SubmitStage({
@@ -31,6 +31,7 @@ export function SubmitStage({
   const [html, setHtml] = useState(project.submission.html ?? project.vibeCurrentHtml ?? "");
   const [sources, setSources] = useState(project.submission.sources ?? "");
   const [reviewNote, setReviewNote] = useState(project.submission.reviewNote ?? "");
+  const [chatLog, setChatLog] = useState(project.submission.chatLog ?? "");
   const [fileUrl, setFileUrl] = useState(project.submission.html ? "" : project.submission.url ?? "");
   const [fileName, setFileName] = useState(project.submission.htmlFileName ?? "");
   const [fileError, setFileError] = useState("");
@@ -46,6 +47,12 @@ export function SubmitStage({
   const training = isTrainingLab(sessionCode);
   // 대회: 산출물 HTML(스튜디오) + 출처 + 검토·개선 요약 필수, 링크는 선택.
   const contest = isContestLab(sessionCode);
+  // 대회 구현 도구: 스튜디오(연구소 안) 또는 Canva AI(외부). Canva면 게시 링크 + HTML 코드 + 채팅 기록 필수.
+  const studio = contestUsesStudio(sessionCode);
+  const canva = contest && !studio;
+  // Firestore 문서 1MB 제한 — HTML + 채팅 기록 합계가 너무 크면 제출 전에 막는다.
+  const payloadBytes = canva ? new Blob([html, chatLog]).size : 0;
+  const tooBig = payloadBytes > 850_000;
   // 링크+HTML을 함께 저장하는 방식(연수·대회). 학생 수업은 링크/파일 중 하나.
   const both = training || contest;
   const lovable = training && trainingTrack(sessionCode) === "lovable";
@@ -53,7 +60,9 @@ export function SubmitStage({
   const chatgptSite = training && trainingTrack(sessionCode) === "chatgpt";
   const htmlRequired = training && !chatgptSite; // 교사 연수는 발표자료 퀄리티를 위해 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
-  const complete = contest
+  const complete = canva
+    ? !!url.trim() && !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !uploading
+    : contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
     : training
     ? !!url.trim() && (htmlRequired ? !!html.trim() : true) && !!oneLiner.trim() && !uploading
@@ -125,12 +134,12 @@ export function SubmitStage({
           etc: project.submission.etc ?? null,
           slidesHtml: project.submission.slidesHtml ?? null,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim() } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
         },
       });
       await setDoc(
         doc(db, submissionPath(sessionCode, project.id)),
-        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0 } : {}) },
+        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}) },
         { merge: true }
       );
       onDone?.();
@@ -162,7 +171,7 @@ export function SubmitStage({
           oneLiner,
           slidesHtml: priorSlidesHtml,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim() } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
         },
         currentStep: "done",
         completedAt: now,
@@ -184,7 +193,7 @@ export function SubmitStage({
         html: submittedHtml,
         htmlFileName: submittedFileName,
         acceptanceCriteria: project.prd.acceptanceCriteria ?? null,
-        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0 } : {}),
+        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
         slidesHtml: priorSlidesHtml,
         badges: student.badges,
         submittedAt: now,
@@ -286,7 +295,9 @@ export function SubmitStage({
       <Card>
         <h2 className="mb-1 text-lg font-black">해결안 제출 · 배포</h2>
         <p className="mb-5 text-sm text-slate-500">
-          {contest
+          {canva
+            ? "Canva AI로 만든 작품의 게시 링크, HTML 코드, Canva AI 채팅 기록 전체를 붙여넣어 제출해요."
+            : contest
             ? "스튜디오에서 만든 최종 화면(HTML)과 함께, AI 결과를 어떻게 검토·개선했는지와 참고 자료 출처를 적어 제출해요."
             : training
             ? chatgptSite
@@ -298,7 +309,63 @@ export function SubmitStage({
         </p>
 
         <div className="space-y-4">
-          {contest ? (
+          {canva ? (
+            <>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  🔗 Canva 게시(공유) 링크 <span className="text-red-500">*</span>
+                </label>
+                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://... (Canva에서 게시·공유한 링크)" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  💻 HTML 코드 <span className="text-red-500">*</span>
+                </label>
+                <Textarea
+                  rows={5}
+                  value={html}
+                  onChange={(e) => { setHtml(e.target.value); setFileName(""); setFileError(""); }}
+                  placeholder="Canva AI의 코드 보기에서 코드 전체를 복사해 붙여넣으세요."
+                  className="font-mono text-xs"
+                />
+                {html.trim() && (
+                  <div className="mt-1.5">
+                    <HtmlArtifactButton html={html} title={project.requestTitle} label="👀 화면 미리보기" className="text-xs font-bold text-brand underline" />
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  💬 Canva AI 채팅 기록 전체 <span className="text-red-500">*</span>
+                </label>
+                <Textarea
+                  rows={6}
+                  value={chatLog}
+                  onChange={(e) => setChatLog(e.target.value)}
+                  placeholder={"Canva AI 채팅창의 처음부터 끝까지를 모두 선택해 복사(Ctrl+A → Ctrl+C)한 뒤 붙여넣으세요.\n내가 보낸 요청과 AI의 답이 모두 들어가야 해요. (심사 ‘AI 협업 과정’ 자료)"}
+                  className="text-xs"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">{chatLog.trim() ? `${chatLog.trim().length.toLocaleString()}자` : "아직 비어 있어요"}</p>
+                {tooBig && (
+                  <p className="mt-1 text-xs font-bold text-red-600">
+                    코드와 채팅 기록이 너무 길어요. 채팅 기록에서 AI가 보여준 코드 부분만 지우고(요청·설명은 남기기) 다시 붙여넣어 주세요.
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  🔁 검토·개선 요약 <span className="font-normal text-slate-400">(선택)</span>
+                </label>
+                <Textarea rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="AI 결과에서 무엇을 확인했고 무엇을 왜 고쳤나요?" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  📚 참고 자료 · 출처 <span className="font-normal text-slate-400">(선택)</span>
+                </label>
+                <Textarea rows={2} value={sources} onChange={(e) => setSources(e.target.value)} placeholder="참고한 자료의 제목·사이트·주소. 없으면 비워 두세요." />
+              </div>
+            </>
+          ) : contest ? (
             <>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">

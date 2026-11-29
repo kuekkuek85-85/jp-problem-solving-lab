@@ -6,7 +6,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath, studentPath } from "@/lib/paths";
 import { loadStudentAuth } from "@/lib/local-auth";
-import { LAB_ID, isContestLab, isTrainingLab, labLabel } from "@/lib/constants";
+import { LAB_ID, contestUsesStudio, isTrainingLab, labLabel } from "@/lib/constants";
 import { useHelpRequests, useMyProjects, usePresentation, useProject, useRequests, useSession, useStudent, useStudents, useSubmissions } from "@/lib/hooks";
 import type { ProjectStep, Stage } from "@/lib/types";
 import { Spinner } from "@/components/ui";
@@ -215,7 +215,7 @@ export default function StudentPage() {
       {stage === "prd" && <PrdStage sessionCode={sessionCode} student={student} project={project} />}
       {stage === "grillme" && <GrillmeStage sessionCode={sessionCode} student={student} project={project} />}
       {stage === "coding" &&
-        (isContestLab(sessionCode) ? (
+        (contestUsesStudio(sessionCode) ? (
           <VibeStudio key={project.id} sessionCode={sessionCode} student={student} project={project} />
         ) : (
           <CodingStage sessionCode={sessionCode} student={student} project={project} />

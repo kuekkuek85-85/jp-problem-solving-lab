@@ -93,7 +93,7 @@ export function SubmitStage({
   const htmlRequired = training; // 연수(학부모 포함)는 사이트 링크 + HTML 모두 필수(발표자료 퀄리티)
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
   const complete = canva
-    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !!contestReview.trim() && !!sources.trim() && !tooBig && !chatTooLong && !uploading
+    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !!contestReview.trim() && !!sources.trim() && !!reviewNote.trim() && !tooBig && !chatTooLong && !uploading
     : contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
     : training
@@ -389,15 +389,16 @@ export function SubmitStage({
               </div>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">
-                  🔁 검토·개선 요약 <span className="font-normal text-slate-400">(선택)</span>
+                  🔁 검토·개선 요약 <span className="text-red-500">*</span>
                 </label>
-                <Textarea rows={2} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="AI 결과에서 무엇을 확인했고 무엇을 왜 고쳤나요?" />
+                <Textarea rows={3} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="AI가 만든 결과에서 무엇을 확인했고, 무엇을 왜 고쳤나요? 그대로 쓰지 않은 부분은?" />
               </div>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">
                   📚 참고 자료 · 출처 <span className="text-red-500">*</span>
                 </label>
-                <Textarea rows={2} value={sources} onChange={(e) => setSources(e.target.value)} placeholder={"참고한 자료의 제목·사이트·주소를 적어요. 없으면 '없음'\n예) 보건복지부 장애인 편의시설 안내, https://..."} />
+                <Textarea rows={2} value={sources} onChange={(e) => setSources(e.target.value)} placeholder={"사용한 생성형 AI와 참고한 자료의 제목·사이트·주소를 모두 적어요.\n예) 생성형 AI: Canva AI(코드 생성·수정)\n예) 보건복지부 장애인 편의시설 안내, https://..."} />
+                <p className="mt-1 text-[11px] text-amber-700">⚠️ 사용한 <b>생성형 AI</b>(예: Canva AI)도 꼭 출처에 적어 주세요.</p>
               </div>
             </>
           ) : contest ? (

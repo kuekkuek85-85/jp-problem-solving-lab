@@ -8,6 +8,7 @@ import { emptyProject } from "@/lib/factories";
 import { STAGE_LABELS, type ProjectDoc, type RequestDoc, type StudentDoc, type SubmissionSummaryDoc } from "@/lib/types";
 import { Button, Card, Input, LevelBadge, Textarea } from "@/components/ui";
 import { HtmlArtifactButton } from "@/components/HtmlArtifact";
+import { isContestLab } from "@/lib/constants";
 
 type SortMode = "recommended" | "difficulty" | "fewest";
 
@@ -121,8 +122,20 @@ export function RequestBoard({
     }
   }
 
+  // 교내 대회: 제출을 마쳤으면 발표·보고회 없이 감독 교사 검사로 끝난다.
+  const contestDone = isContestLab(sessionCode) && submissions.some((x) => x.studentId === student.studentId);
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">
+      {contestDone && (
+        <Card className="mb-4 border-emerald-200 bg-emerald-50 text-center">
+          <div className="text-3xl">✅</div>
+          <p className="mt-1 text-lg font-black text-emerald-800">제출 완료! 감독 선생님께 검사받으세요.</p>
+          <p className="mt-1 text-sm text-emerald-700">
+            검사가 끝나면 정리하고 귀가하면 돼요. 고칠 점이 있으면 「내 해결안」에서 수정할 수 있어요(대회 종료 전까지).
+          </p>
+        </Card>
+      )}
       <div className="mb-4 flex items-center justify-between">
         <div className="inline-flex rounded-full bg-slate-200 p-1 text-xs font-bold">
           <button

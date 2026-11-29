@@ -223,9 +223,11 @@ function Dashboard({
       <div className="mx-auto max-w-6xl px-4 py-4">
         <div className="mb-4 flex items-center justify-between">
           <div className="text-sm text-slate-500">{mode === "student" ? "연구원" : "참가자"} {students.length}명</div>
-          <a href={mode !== "student" ? `/gallery?lab=${sessionCode}` : "/gallery"} target="_blank" className="text-xs font-bold text-brand underline">
-            참관자용 해결 보고회 링크 →
-          </a>
+          {mode !== "contest" && (
+            <a href={mode !== "student" ? `/gallery?lab=${sessionCode}` : "/gallery"} target="_blank" className="text-xs font-bold text-brand underline">
+              참관자용 해결 보고회 링크 →
+            </a>
+          )}
         </div>
 
         {mode === "contest" && <ContestControl sessionCode={sessionCode} pin={pin} session={session} requests={requests} />}
@@ -243,12 +245,16 @@ function Dashboard({
           <TabButton active={tab === "slides"} onClick={() => setTab("slides")}>
             브리핑 슬라이드
           </TabButton>
-          <TabButton active={tab === "present"} onClick={() => setTab("present")}>
-            발표회 {presentation?.activeSubmissionId && <span className="ml-1 text-brand">🎤</span>}
-          </TabButton>
-          <TabButton active={tab === "reflections"} onClick={() => setTab("reflections")}>
-            성찰 후기 ({reflections.length})
-          </TabButton>
+          {mode !== "contest" && (
+            <TabButton active={tab === "present"} onClick={() => setTab("present")}>
+              발표회 {presentation?.activeSubmissionId && <span className="ml-1 text-brand">🎤</span>}
+            </TabButton>
+          )}
+          {mode !== "contest" && (
+            <TabButton active={tab === "reflections"} onClick={() => setTab("reflections")}>
+              성찰 후기 ({reflections.length})
+            </TabButton>
+          )}
           {mode === "training" && (
             <TabButton active={tab === "prompt"} onClick={() => setTab("prompt")}>
               🧭 프롬프트 가이드

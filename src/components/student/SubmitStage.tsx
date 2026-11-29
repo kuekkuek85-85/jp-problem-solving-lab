@@ -169,7 +169,7 @@ export function SubmitStage({
       // 2) 해결 보고회(발표)에 반드시 뜨도록, 갤러리용 요약 문서를 "먼저" 저장한다.
       //    (슬라이드 생성·화면 전환보다 앞서 기록해, 중간에 끊겨도 발표에서 누락되지 않게 한다.)
       setProgress(30);
-      setPhase("해결 보고회에 등록하고 있어요...");
+      setPhase(contest ? "제출을 등록하고 있어요..." : "해결 보고회에 등록하고 있어요...");
       await setDoc(doc(db, submissionPath(sessionCode, project.id)), {
         projectId: project.id,
         requestId: project.requestId,
@@ -193,26 +193,29 @@ export function SubmitStage({
       });
 
       // 3) 발표 슬라이드 자동 생성(실패해도 제출은 이미 완료 — 발표 화면에서 재생성 가능).
-      setProgress(45);
-      setPhase("발표 슬라이드를 만들고 있어요...");
-      timer = setInterval(() => setProgress((p) => Math.min(p + 3, 90)), 250);
-      try {
-        const res = await fetch("/api/slides-gen", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionCode, studentId: student.studentId, projectId: project.id }),
-        });
-        const data = await res.json();
-        if (data.ok && data.slidesHtml) {
-          // 슬라이드가 생성되면 요약 문서에도 반영(발표에서 슬라이드까지 보이도록).
-          await setDoc(doc(db, submissionPath(sessionCode, project.id)), { slidesHtml: data.slidesHtml }, { merge: true });
+      //    교내 대회는 발표가 없으므로 건너뛴다(시간·AI 비용 절약).
+      if (!contest) {
+        setProgress(45);
+        setPhase("발표 슬라이드를 만들고 있어요...");
+        timer = setInterval(() => setProgress((p) => Math.min(p + 3, 90)), 250);
+        try {
+          const res = await fetch("/api/slides-gen", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionCode, studentId: student.studentId, projectId: project.id }),
+          });
+          const data = await res.json();
+          if (data.ok && data.slidesHtml) {
+            // 슬라이드가 생성되면 요약 문서에도 반영(발표에서 슬라이드까지 보이도록).
+            await setDoc(doc(db, submissionPath(sessionCode, project.id)), { slidesHtml: data.slidesHtml }, { merge: true });
+          }
+        } catch {
+          // 무시 — 발표 슬라이드는 나중에 생성 가능
         }
-      } catch {
-        // 무시 — 발표 슬라이드는 나중에 생성 가능
-      }
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
       }
 
       // 4) 마지막으로 스탬프 지급 + 활성 프로젝트 정리(이 순간 화면이 게시판으로 전환된다).
@@ -433,7 +436,11 @@ export function SubmitStage({
             <AcceptanceChecklist
               criteria={project.prd.acceptanceCriteria}
               title="✅ 제출 전 자가 점검 (AI 1차 → 내가 2차 확인)"
-              note="설계 단계에서 정한 수용 기준이에요. 실제로 되는지 하나씩 눌러보며 확인하고 제출하세요. (발표회에서 동료·강사가 다시 확인해요)"
+              note={
+                contest
+                  ? "설계 단계에서 정한 수용 기준이에요. 실제로 되는지 하나씩 눌러보며 확인하고 제출하세요. (제출 후 감독 선생님이 다시 확인해요)"
+                  : "설계 단계에서 정한 수용 기준이에요. 실제로 되는지 하나씩 눌러보며 확인하고 제출하세요. (발표회에서 동료·강사가 다시 확인해요)"
+              }
             />
           )}
         </div>

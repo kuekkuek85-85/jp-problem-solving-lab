@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { SessionDoc, Stage } from "@/lib/types";
 import { Button } from "@/components/ui";
+import { isContestLab } from "@/lib/constants";
 
 // 순차 단계 제어는 제거하고, 교사는 전체 관리 액션(해결 보고회·연구소 마감)만 수행한다.
 // 브리핑은 "브리핑 슬라이드" 탭에서 켜고 끈다.
@@ -20,6 +21,7 @@ export function StageControlBar({
   onReset: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const contest = isContestLab(sessionCode);
 
   async function setStage(stage: Stage) {
     setBusy(true);
@@ -43,7 +45,8 @@ export function StageControlBar({
         </div>
 
         <div className="ml-auto flex flex-wrap gap-2">
-          {session.currentStage === "gallery" || session.currentStage === "closing" ? (
+          {/* 교내 대회는 해결 보고회·발표·마감(수료증) 단계가 없다 — 개인별 해결 후 교사 검사로 끝. */}
+          {contest ? null : session.currentStage === "gallery" || session.currentStage === "closing" ? (
             <Button variant="secondary" disabled={busy} onClick={() => setStage("board")} className="!px-3 !py-1.5 text-xs">
               ◀ 활동으로 돌아가기
             </Button>
@@ -53,7 +56,7 @@ export function StageControlBar({
             </Button>
           )}
 
-          {session.currentStage !== "closing" && (
+          {!contest && session.currentStage !== "closing" && (
             <Button variant="danger" onClick={onCloseLab} className="!px-3 !py-1.5 text-xs">
               🏁 연구소 마감
             </Button>

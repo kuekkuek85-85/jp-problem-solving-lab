@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isValidMermaid, renderMermaid } from "@/lib/mermaid-render";
 import type { ProjectDoc } from "@/lib/types";
 import { Button, Card, Textarea } from "@/components/ui";
 
@@ -34,31 +35,25 @@ export function FlowDiagram({
     if (!code || !containerRef.current) return;
     let cancelled = false;
     (async () => {
-      try {
-        const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({
-          startOnLoad: false,
+      const svg = await renderMermaid(code, {
           theme: "base",
           securityLevel: "loose",
           fontFamily: "inherit",
           themeVariables: { fontSize: "14px", lineColor: "#94a3b8", primaryBorderColor: "#cbd5e1" },
           flowchart: { curve: "basis", htmlLabels: true, padding: 14, nodeSpacing: 46, rankSpacing: 54, useMaxWidth: true },
         });
-        const id = "flow-" + Math.random().toString(36).slice(2);
-        const { svg } = await mermaid.render(id, code);
-        if (!cancelled && containerRef.current) {
-          containerRef.current.innerHTML = svg;
-          const el = containerRef.current.querySelector<SVGSVGElement>("svg");
-          if (el) {
-            el.removeAttribute("height");
-            el.style.maxWidth = "100%";
-            el.style.height = "auto";
-          }
-        }
-      } catch {
-        if (!cancelled && containerRef.current) {
-          containerRef.current.innerHTML = '<p style="font-size:12px;color:#dc2626">다이어그램을 그리지 못했어요. 「다시 생성」을 눌러보세요.</p>';
-        }
+      if (cancelled || !containerRef.current) return;
+      if (!svg) {
+        containerRef.current.innerHTML =
+          '<p style="font-size:12px;color:#dc2626">그림 코드에 문법 오류가 있어 그리지 못했어요. 「다시 생성」을 눌러보세요.</p>';
+        return;
+      }
+      containerRef.current.innerHTML = svg;
+      const el = containerRef.current.querySelector<SVGSVGElement>("svg");
+      if (el) {
+        el.removeAttribute("height");
+        el.style.maxWidth = "100%";
+        el.style.height = "auto";
       }
     })();
     return () => {
@@ -66,7 +61,7 @@ export function FlowDiagram({
     };
   }, [code]);
 
-  async function generate(fb?: string) {
+  async function generate(fb?: string, retried = false): Promise<void> {
     setGenerating(true);
     setError("");
     setProgress(10);
@@ -79,6 +74,14 @@ export function FlowDiagram({
       });
       const data = await res.json();
       if (data.ok && data.mermaid) {
+        // AI가 문법이 틀린 코드를 주면 한 번만 자동으로 다시 그리게 한다.
+        if (!retried && !(await isValidMermaid(data.mermaid))) {
+          clearInterval(timer);
+          return await generate(
+            `${fb ? fb + " / " : ""}방금 만든 코드에 Mermaid 문법 오류가 있었어. 출력 규칙을 지켜 문법이 올바른 코드로 다시 그려줘.`,
+            true
+          );
+        }
         setCode(data.mermaid);
         setFeedback("");
         setShowFeedback(false);

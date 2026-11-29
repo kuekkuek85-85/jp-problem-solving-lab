@@ -1,6 +1,6 @@
 "use client";
 
-import { isTrainingLab } from "@/lib/constants";
+import { isContestLab, isTrainingLab } from "@/lib/constants";
 import { LEVEL_LABELS, STAGE_LABELS, type Stage, type StudentDoc } from "@/lib/types";
 import { peerText } from "@/lib/constants";
 import { LevelBadge } from "@/components/ui";
@@ -55,8 +55,19 @@ export function StageHeader({
           {requestTitle && <div className="text-xs text-slate-500 mt-0.5">맡은 의뢰: {requestTitle}</div>}
           {cohortLabel && sessionCode && isTrainingLab(sessionCode) && <ValuesChip sessionCode={sessionCode} student={student} />}
         </div>
-        <div className="text-right">
+        <div className="flex flex-col items-end gap-1 text-right">
           <div className="text-sm font-bold text-brand-deep">{STAGE_LABELS[stage]}</div>
+          {sessionCode && isContestLab(sessionCode) && (
+            <a
+              href="/contest-rubric"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 underline hover:bg-amber-200"
+              title="새 탭에서 채점 기준 보기"
+            >
+              📊 채점 기준 ↗
+            </a>
+          )}
         </div>
       </div>
       <div className="mx-auto mt-2 flex max-w-4xl gap-1">

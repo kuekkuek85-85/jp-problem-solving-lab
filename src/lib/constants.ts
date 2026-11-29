@@ -828,3 +828,8 @@ export function seedSlidesForLab(sessionCode: string) {
   if (track === "lovable") return SEED_SLIDES_TRAINING_LOVABLE;
   return SEED_SLIDES_TRAINING_SIMPLE;
 }
+
+// 플로우·스키마·태스크 설계 도구를 숨길 세션(대회 학생·학부모 연수: 수준상 어려움)
+export function hidesDesignDiagrams(sessionCode: string): boolean {
+  return isContestLab(sessionCode) || isParentLab(sessionCode);
+}

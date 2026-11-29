@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath } from "@/lib/paths";
-import { PRD_FIELDS, SEEDLING_PRD_TEMPLATE, isContestLab, peerText } from "@/lib/constants";
+import { PRD_FIELDS, SEEDLING_PRD_TEMPLATE, hidesDesignDiagrams, peerText } from "@/lib/constants";
 import { advanceProject } from "@/lib/actions";
 import type { PrdData, ProjectDoc, StudentDoc } from "@/lib/types";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
@@ -275,7 +275,7 @@ export function PrdStage({
       </Card>
 
       {/* 교내 대회는 학생 수준을 고려해 플로우·스키마·태스크를 숨긴다 */}
-      {!editMode && !isContestLab(sessionCode) && prd.oneLiner.trim() && (
+      {!editMode && !hidesDesignDiagrams(sessionCode) && prd.oneLiner.trim() && (
         <div className="mt-4">
           <DesignDiagrams sessionCode={sessionCode} studentId={student.studentId} project={project} />
         </div>

@@ -75,6 +75,16 @@ export function ContestControl({
         body: JSON.stringify({ sessionCode, pin, slides: next }),
       }).catch(() => {});
     }
+    // 주제는 처음부터 공개: 숨김(공개 대기)인 공식 의뢰를 자동 공개
+    for (const r of requests) {
+      if (r.source === "official" && r.approvalStatus === "pending") {
+        fetch("/api/teacher/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionCode, pin, action: "approve", requestId: r.id }),
+        }).catch(() => {});
+      }
+    }
     const seed = SEED_REQUESTS_CONTEST[0];
     for (const r of requests) {
       if (r.source === "official" && STALE.test(r.summary)) {
@@ -173,6 +183,27 @@ export function ContestControl({
     } finally {
       setBusy(false);
     }
+  }
+
+  // Canva AI 방식에서는 대회 운영 카드(주제 공개·AI 중지·사용량)가 필요 없어 숨기고, 계정 등록만 접어서 둔다.
+  if (!CONTEST_USE_VIBE_STUDIO) {
+    return (
+      <details className="mb-3 rounded-lg border border-violet-200 bg-white p-2 text-xs">
+            <summary className="cursor-pointer font-bold text-violet-800">
+              🎨 Canva 임시 계정 {canvaCount == null ? "" : canvaCount > 0 ? `— ${canvaCount}명 등록됨` : "— 아직 등록 안 됨"}
+            </summary>
+            <p className="mt-1 text-slate-500">
+              한 줄에 한 명씩 <code>학번 이름 사용자이름 임시비밀번호</code> (탭·띄어쓰기 구분). 학생은 구현 단계에서 학번·이름이 맞는 자기 계정만 봐요. 같은 학번을 다시 넣으면 덮어써요.
+            </p>
+            <Textarea rows={4} value={canvaText} onChange={(e) => setCanvaText(e.target.value)} placeholder={"10101\t홍길동\thappybluecat12\tsunnyredfox345"} className="mt-1 font-mono text-xs" />
+            <div className="mt-1 flex items-center gap-2">
+              <Button className="!px-3 !py-1.5 text-xs" disabled={busy || !parsedCanva.length} onClick={saveCanva}>
+                {parsedCanva.length}명 등록
+              </Button>
+              {canvaMsg && <span className="font-bold text-slate-600">{canvaMsg}</span>}
+            </div>
+          </details>
+    );
   }
 
   return (

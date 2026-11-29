@@ -162,9 +162,11 @@ export function RequestBoard({
               <option value="difficulty">난이도순</option>
               <option value="fewest">인원 적은 순</option>
             </select>
-            <Button variant="secondary" onClick={() => setProposing(true)} className="!px-3 !py-1.5 text-xs">
-              + 의뢰 등록 요청
-            </Button>
+            {!isContestLab(sessionCode) && (
+              <Button variant="secondary" onClick={() => setProposing(true)} className="!px-3 !py-1.5 text-xs">
+                + 의뢰 등록 요청
+              </Button>
+            )}
           </div>
         )}
       </div>

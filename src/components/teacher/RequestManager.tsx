@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isContestLab } from "@/lib/constants";
 import type { Level, ProjectStep, RequestDoc, StudentDoc, SubmissionSummaryDoc } from "@/lib/types";
 import { Button, Card, Input, LevelBadge, Textarea } from "@/components/ui";
 import { HtmlArtifactButton } from "@/components/HtmlArtifact";
@@ -94,9 +95,11 @@ export function RequestManager({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-black text-slate-700">등록된 의뢰 ({approved.length})</h3>
-          <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "닫기" : "+ 의뢰 등록"}
-          </Button>
+          {!isContestLab(sessionCode) && (
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => setShowForm((v) => !v)}>
+              {showForm ? "닫기" : "+ 의뢰 등록"}
+            </Button>
+          )}
         </div>
 
         {showForm && <NewRequestForm onSubmit={(payload) => call({ action: "create", ...payload })} onDone={() => setShowForm(false)} />}

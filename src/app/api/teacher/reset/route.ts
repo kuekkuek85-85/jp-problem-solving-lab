@@ -46,11 +46,11 @@ export async function POST(req: Request) {
         batch.delete(d.ref);
         proposedDeleted++;
       } else {
-        // 대회: 리허설 후 초기화하면 주제를 다시 '공개 대기'로 숨긴다(당일 공개).
+        // 대회 주제는 처음부터 공개 상태로 둔다(초기화해도 숨기지 않음).
         batch.update(d.ref, {
           activeSolverIds: [],
           submissionCount: 0,
-          ...(isContestLab(sessionCode) ? { approvalStatus: "pending" } : {}),
+          ...(isContestLab(sessionCode) ? { approvalStatus: "approved" } : {}),
         });
       }
     });

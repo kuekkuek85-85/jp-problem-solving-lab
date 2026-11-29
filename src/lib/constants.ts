@@ -714,7 +714,7 @@ export const SEED_REQUESTS_CONTEST: SeedRequest[] = [
 예) 시각·청각·지체·발달장애, 어르신, 다문화 친구, 다친 친구, 처음 온 방문객 …
 규칙: 오픈북 · 생성형 AI는 학급 Canva AI만 사용 · 참고 자료는 출처 명시 · AI 결과는 검토·수정해서 사용`,
     difficulty: "growing",
-    hidden: true,
+    hidden: false, // 주제는 처음부터 공개(교사 요청)
   },
 ];
 

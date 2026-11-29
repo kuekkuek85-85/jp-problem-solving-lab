@@ -147,7 +147,7 @@ function Dashboard({
     });
   }
 
-  const modeLabel = mode === "training" ? trainingLabel(sessionCode) : mode === "contest" ? CONTEST_LABEL : "학생용";
+  const modeLabel = mode === "training" ? trainingLabel(sessionCode) : mode === "contest" ? CONTEST_LABEL : "수업";
   async function resetData() {
     if (!confirm(`[${modeLabel}] 참가자 데이터(참가자·설계도·제출물·발표·성찰·도움요청)를 모두 삭제할까요?\n\n공식 의뢰와 브리핑 슬라이드는 그대로 유지돼요. 다른 기수·학생용 데이터는 영향받지 않아요.`)) return;
     if (!confirm("정말 초기화할까요? 마지막 확인이에요.")) return;
@@ -187,13 +187,13 @@ function Dashboard({
             onClick={() => setMode("student")}
             className={`rounded-full px-4 py-1.5 ${mode === "student" ? "bg-white text-brand-deep shadow" : "text-slate-500"}`}
           >
-            🎒 학생용
+            🎒 수업
           </button>
           <button
             onClick={() => setMode("training")}
             className={`rounded-full px-4 py-1.5 ${mode === "training" ? "bg-white text-amber-700 shadow" : "text-slate-500"}`}
           >
-            🧑‍🏫 교사 연수용
+            🧑‍🏫 연수
           </button>
           <button
             onClick={() => setMode("contest")}

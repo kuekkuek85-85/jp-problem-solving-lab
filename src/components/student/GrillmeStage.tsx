@@ -31,6 +31,8 @@ export function GrillmeStage({
   const hasQuestions = project.grillme.questions.length > 0;
 
   async function startGrillme() {
+    // 호출 시점에 이미 질문이 있었다면 '재도전'(질문이 바뀜) → 답을 비운다. 첫 호출이면 그사이 적은 답을 지키기.
+    const isRetry = hasQuestions;
     setLoading(true);
     setError("");
     try {
@@ -44,7 +46,9 @@ export function GrillmeStage({
         setError(data.error ?? "AI 검토 호출에 실패했어요.");
         return;
       }
-      setAnswers(data.questions.map(() => ""));
+      // 질문은 Firestore 스냅샷으로 먼저 화면에 뜰 수 있다. 그사이 학생이 적은 답을 지우지 않도록,
+      // 첫 호출이면 이미 적은 칸은 그대로 두고, 재도전으로 질문이 바뀐 경우에만 비운다.
+      setAnswers((prev) => data.questions.map((_: unknown, i: number) => (isRetry ? "" : prev[i] ?? "")));
     } finally {
       setLoading(false);
     }

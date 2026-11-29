@@ -11,7 +11,7 @@ import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { StampCelebration } from "./StampCelebration";
 import { DesignDiagrams } from "./DesignDiagrams";
 
-const USER_OPTIONS = ["학생", "선생님", "학부모", "방문객", "기타"];
+export const USER_OPTIONS = ["학생", "선생님", "학부모", "방문객", "기타"];
 
 export function PrdStage({
   sessionCode,

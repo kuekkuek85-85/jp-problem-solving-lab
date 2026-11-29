@@ -10,6 +10,7 @@ import type { PrdData, ProjectDoc, StudentDoc } from "@/lib/types";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { StampCelebration } from "./StampCelebration";
 import { DesignDiagrams } from "./DesignDiagrams";
+import { USER_OPTIONS } from "./PrdStage";
 
 const TYPE_LABEL: Record<string, string> = { feature: "기능", data: "데이터", ethics: "윤리" };
 
@@ -191,6 +192,8 @@ function ReviseStage({
     }));
   }
 
+  const contest = isContestLab(sessionCode);
+
   async function finish() {
     setSaving(true);
     try {
@@ -229,12 +232,37 @@ function ReviseStage({
           </ul>
         </div>
 
+        {/* 설계도 전체 항목을 다시 보여주고 고칠 수 있게(대회는 간소화한 7개 항목) */}
         <div className="space-y-4">
-          <Field label="해결 아이디어 한 줄 소개">
+          <Field label="1. 문제 상황">
+            <Textarea rows={2} value={prd.problem || project.analyze.what} onChange={(e) => setPrd({ ...prd, problem: e.target.value })} />
+          </Field>
+
+          <Field label="2. 해결 아이디어 한 줄 소개">
             <Input value={prd.oneLiner} onChange={(e) => setPrd({ ...prd, oneLiner: e.target.value })} />
           </Field>
 
-          <Field label="꼭 필요한 기능 3가지">
+          <Field label="3. 사용하는 사람">
+            <div className="mb-2 flex flex-wrap gap-2">
+              {USER_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() =>
+                    setPrd({ ...prd, users: prd.users.includes(opt) ? prd.users.filter((u) => u !== opt) : [...prd.users, opt] })
+                  }
+                  className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                    prd.users.includes(opt) ? "border-brand-soft bg-brand/5 text-brand-deep" : "border-slate-200 text-slate-500"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            <Input value={prd.usersNote} onChange={(e) => setPrd({ ...prd, usersNote: e.target.value })} placeholder="구체적으로 설명해주세요" />
+          </Field>
+
+          <Field label="4. 꼭 필요한 기능 3가지 (순위)">
             <div className="space-y-2">
               {[0, 1, 2].map((i) => (
                 <Input key={i} value={prd.coreFeatures[i] ?? ""} onChange={(e) => setCore(i, e.target.value)} placeholder={`${i + 1}순위 기능`} />
@@ -242,24 +270,62 @@ function ReviseStage({
             </div>
           </Field>
 
-          <Field label={isContestLab(sessionCode) ? "저장할 정보 (추후 캔바 시트를 활용해서 저장해 주세요.)" : "저장할 정보"}>
+          <Field label="5. 있으면 좋은 기능">
+            <Input value={prd.niceToHave} onChange={(e) => setPrd({ ...prd, niceToHave: e.target.value })} />
+          </Field>
+
+          {!contest && (
+            <Field label="6. AI 기능 넣기" hint="불필요도 정답일 수 있어요!">
+              <div className="mb-2 flex gap-2">
+                {(["yes", "no"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setPrd({ ...prd, aiFeature: { ...prd.aiFeature, needed: v } })}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-sm font-bold ${
+                      prd.aiFeature.needed === v ? "border-brand-soft bg-brand/5 text-brand-deep" : "border-slate-200 text-slate-500"
+                    }`}
+                  >
+                    {v === "yes" ? "필요해요" : "불필요해요"}
+                  </button>
+                ))}
+              </div>
+              {prd.aiFeature.needed === "yes" && (
+                <Input
+                  value={prd.aiFeature.description}
+                  onChange={(e) => setPrd({ ...prd, aiFeature: { ...prd.aiFeature, description: e.target.value } })}
+                  placeholder="어떤 AI 기능인가요?"
+                />
+              )}
+            </Field>
+          )}
+
+          <Field label={contest ? "6. 화면 묘사하기" : "7. 화면 그리기"}>
+            <Textarea rows={3} value={prd.screen} onChange={(e) => setPrd({ ...prd, screen: e.target.value })} placeholder="화면 구성을 글로 설명해보세요" />
+          </Field>
+
+          <Field label={contest ? "7. 저장할 정보 (추후 캔바 시트를 활용해서 저장해 주세요.)" : "8. 저장할 정보"}>
             <Input value={prd.dataToStore} onChange={(e) => setPrd({ ...prd, dataToStore: e.target.value })} />
           </Field>
 
-          {!isContestLab(sessionCode) && (
-          <>
-          <Field label="성공의 기준">
-            <Input value={prd.successMetric} onChange={(e) => setPrd({ ...prd, successMetric: e.target.value })} />
-          </Field>
+          {!contest && (
+            <>
+              <Field label="9. 성공의 기준">
+                <Input value={prd.successMetric} onChange={(e) => setPrd({ ...prd, successMetric: e.target.value })} />
+              </Field>
 
-          <Field label="지켜야 할 것 (윤리 체크 보완)">
-            <div className="space-y-2">
-              <Input value={prd.ethicsCheck.privacy.note} onChange={(e) => setEthicsNote("privacy", e.target.value)} placeholder="🔒 개인정보 — 어떻게 지킬까요?" />
-              <Input value={prd.ethicsCheck.copyright.note} onChange={(e) => setEthicsNote("copyright", e.target.value)} placeholder="©️ 저작권 — 어떻게 지킬까요?" />
-              <Input value={prd.ethicsCheck.fairness.note} onChange={(e) => setEthicsNote("fairness", e.target.value)} placeholder="🤝 공정성 — 어떻게 지킬까요?" />
-            </div>
-          </Field>
-          </>
+              <Field label="✅ 수용 기준 (완성 판단 체크리스트)" hint="한 줄에 하나씩, '검증 가능한' 문장으로.">
+                <Textarea rows={4} value={prd.acceptanceCriteria ?? ""} onChange={(e) => setPrd({ ...prd, acceptanceCriteria: e.target.value })} />
+              </Field>
+
+              <Field label="10. 지켜야 할 것 (윤리 체크 보완)">
+                <div className="space-y-2">
+                  <Input value={prd.ethicsCheck.privacy.note} onChange={(e) => setEthicsNote("privacy", e.target.value)} placeholder="🔒 개인정보 — 어떻게 지킬까요?" />
+                  <Input value={prd.ethicsCheck.copyright.note} onChange={(e) => setEthicsNote("copyright", e.target.value)} placeholder="©️ 저작권 — 어떻게 지킬까요?" />
+                  <Input value={prd.ethicsCheck.fairness.note} onChange={(e) => setEthicsNote("fairness", e.target.value)} placeholder="🤝 공정성 — 어떻게 지킬까요?" />
+                </div>
+              </Field>
+            </>
           )}
         </div>
 

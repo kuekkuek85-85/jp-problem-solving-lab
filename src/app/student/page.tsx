@@ -14,6 +14,7 @@ import { StageHeader } from "@/components/student/StageHeader";
 import { HelpWidget } from "@/components/student/HelpWidget";
 import { PeerHelpWidget } from "@/components/student/PeerHelpWidget";
 import { Onboarding } from "@/components/student/Onboarding";
+import { NoCopyPaste } from "@/components/student/NoCopyPaste";
 import { LectureOverlay } from "@/components/student/LectureOverlay";
 import { PresentationOverlay } from "@/components/PresentationOverlay";
 import { RequestBoard } from "@/components/student/RequestBoard";
@@ -223,8 +224,17 @@ export default function StudentPage() {
         sessionCode={sessionCode}
       />
 
-      {stage === "analyze" && <AnalyzeStage sessionCode={sessionCode} student={student} project={project} />}
-      {stage === "prd" && <PrdStage sessionCode={sessionCode} student={student} project={project} />}
+      {/* 교내 대회: 문제 정의·설계도 단계는 복사·붙여넣기·오른쪽 클릭 금지 */}
+      {stage === "analyze" && (
+        <NoCopyPaste enabled={skipOnboarding}>
+          <AnalyzeStage sessionCode={sessionCode} student={student} project={project} />
+        </NoCopyPaste>
+      )}
+      {stage === "prd" && (
+        <NoCopyPaste enabled={skipOnboarding}>
+          <PrdStage sessionCode={sessionCode} student={student} project={project} />
+        </NoCopyPaste>
+      )}
       {stage === "grillme" && <GrillmeStage sessionCode={sessionCode} student={student} project={project} />}
       {stage === "coding" &&
         (contestUsesStudio(sessionCode) ? (

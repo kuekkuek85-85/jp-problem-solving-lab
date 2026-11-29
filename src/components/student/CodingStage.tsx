@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CONTEST_CANVA_LOGIN_URL, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
 import { advanceProject } from "@/lib/actions";
-import { buildAgentsMd, buildSpecMd, buildCodingPrompt, type PromptMode, type PromptPace } from "@/lib/spec-export";
+import { buildAgentsMd, buildSpecMd, buildCodingPrompt, buildContestPrompt, type PromptMode, type PromptPace } from "@/lib/spec-export";
 import type { ProjectDoc, StudentDoc } from "@/lib/types";
 import { Button, Card, Textarea } from "@/components/ui";
 import { StampCelebration } from "./StampCelebration";
@@ -50,13 +50,13 @@ export function CodingStage({
 
   // 세 파일 내용(편집 가능). 설계 데이터로부터 최초 1회 생성.
   const [agentsText, setAgentsText] = useState(() => buildAgentsMd(student));
-  const [specText, setSpecText] = useState(() => buildSpecMd(project));
+  const [specText, setSpecText] = useState(() => buildSpecMd(project, { simple: contest }));
   // 진행 방식: 러버블은 태스크마다 멈추고 확인(stepwise), 그 외(시간이 짧은 연수 등)는 한 번에 구현 후 태스크별 점검 보고(oneshot).
   const [pace, setPace] = useState<PromptPace>(lovable ? "stepwise" : "oneshot");
   // 디자인 시스템을 미리 불러온 경우에만 [디자인] 지시를 넣는다.
   const [useDesignSystem, setUseDesignSystem] = useState(false);
   const [promptText, setPromptText] = useState(() =>
-    buildCodingPrompt(project, appLike ? "app" : "single", { pace: lovable ? "stepwise" : "oneshot", useDesignSystem: false })
+    contest ? buildContestPrompt(project) : buildCodingPrompt(project, appLike ? "app" : "single", { pace: lovable ? "stepwise" : "oneshot", useDesignSystem: false })
   );
 
   const [copied, setCopied] = useState(false);
@@ -114,8 +114,8 @@ export function CodingStage({
   // 현재 탭을 최신 설계 데이터 기준으로 다시 생성(편집 내용은 덮어씀).
   function regenerate() {
     if (tab === "agents") setAgentsText(buildAgentsMd(student));
-    else if (tab === "spec") setSpecText(buildSpecMd(project));
-    else setPromptText(buildCodingPrompt(project, promptMode, { pace, useDesignSystem }));
+    else if (tab === "spec") setSpecText(buildSpecMd(project, { simple: contest }));
+    else setPromptText(contest ? buildContestPrompt(project) : buildCodingPrompt(project, promptMode, { pace, useDesignSystem }));
   }
 
   async function copyCurrent() {

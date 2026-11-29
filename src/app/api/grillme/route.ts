@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { generateJson, providerForLab } from "@/lib/gemini";
 import type { GrillmeQuestion, Level, PrdData } from "@/lib/types";
+import { isContestLab } from "@/lib/constants";
 
 const SYSTEM_PROMPT = `너는 중학생 웹사이트 설계도를 검토하는 친절하지만 날카로운 코치야.
 설계도의 허점을 찌르는 질문을 정확히 3~4개 만들어. 반드시 쉬운 한국어를 사용해.
@@ -20,7 +21,20 @@ function levelLabel(level: Level) {
   return "성장";
 }
 
-function buildUserPrompt(prd: PrdData, level: Level) {
+function buildUserPrompt(prd: PrdData, level: Level, simple = false) {
+  // 교내 대회: 설계도에 AI 기능·성공 기준·윤리 체크 칸이 없다(윤리 질문은 그대로 1개 — 학생이 답하며 생각하게).
+  if (simple) {
+    return `학생 코스: ${levelLabel(level)}
+
+[설계도]
+문제 상황: ${prd.problem}
+한 줄 소개: ${prd.oneLiner}
+사용자: ${prd.usersNote}
+핵심 기능: ${prd.coreFeatures.filter(Boolean).join(", ")}
+있으면 좋은 기능: ${prd.niceToHave}
+화면 묘사: ${prd.screen}
+저장할 정보: ${prd.dataToStore} (추후 Canva 시트로 저장 예정)`;
+  }
   return `학생 코스: ${levelLabel(level)}
 
 [설계도]
@@ -61,7 +75,7 @@ export async function POST(req: Request) {
   try {
     const result = await generateJson<{ questions: GrillmeQuestion[] }>(
       SYSTEM_PROMPT,
-      buildUserPrompt(project.prd as PrdData, student.level as Level),
+      buildUserPrompt(project.prd as PrdData, student.level as Level, isContestLab(sessionCode)),
       { provider: providerForLab(sessionCode) }
     );
 

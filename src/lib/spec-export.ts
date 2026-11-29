@@ -12,8 +12,29 @@ ${h}
 }
 
 // 의뢰 분석 + 설계도(PRD) + 수용 기준 + 플로우 다이어그램을 하나의 spec.md로.
-export function buildSpecMd(project: ProjectDoc): string {
+// simple = 교내 대회(Canva AI): AI 기능·성공 기준·수용 기준·윤리·플로우 없이 핵심 설계만.
+export function buildSpecMd(project: ProjectDoc, opts: { simple?: boolean } = {}): string {
   const { analyze, prd, requestTitle, flowMermaid } = project;
+  if (opts.simple) {
+    const coreS = prd.coreFeatures.filter(Boolean).map((f, i) => `  ${i + 1}. ${f}`).join("\n") || "  (미작성)";
+    return `# spec.md — ${requestTitle}
+
+## 1. 문제 정의 (의뢰 분석)
+- 누가: ${analyze.who || "-"}
+- 언제: ${analyze.when || "-"}
+- 무엇 때문에: ${analyze.what || "-"}
+- 해결되면 좋은 점: ${analyze.benefit || "-"}
+
+## 2. 설계도
+- 한 줄 소개: ${prd.oneLiner || "-"}
+- 사용자: ${prd.usersNote || "-"}
+- 꼭 필요한 기능:
+${coreS}
+- 있으면 좋은 기능: ${prd.niceToHave || "-"}
+- 화면 묘사: ${prd.screen || "-"}
+- 저장할 정보: ${prd.dataToStore || "-"} (추후 Canva 시트를 활용해서 저장 예정 — 지금은 화면 안에서만 동작해도 됨)
+`;
+  }
   const core = prd.coreFeatures.filter(Boolean).map((f, i) => `  ${i + 1}. ${f}`).join("\n") || "  (미작성)";
   const accept = (prd.acceptanceCriteria ?? "")
     .split("\n")
@@ -78,6 +99,21 @@ export type PromptPace = "stepwise" | "oneshot";
 export interface PromptOptions {
   pace?: PromptPace; // stepwise = 태스크마다 멈추고 2차 확인 / oneshot = 한 번에 구현 후 태스크별 자가점검 보고
   useDesignSystem?: boolean; // 디자인 시스템을 미리 불러온 경우에만 [디자인] 지시 포함
+}
+
+// 교내 대회(Canva AI)용 간단 구현 지시 — 태스크·수용 기준 없이 설계서 기반으로 한 번에.
+export function buildContestPrompt(project: ProjectDoc): string {
+  const target = project.prd.oneLiner?.trim() || project.requestTitle;
+  return `# 구현 요청
+
+위의 **가치관(AGENTS.md)** 과 **설계서(spec.md)** 를 바탕으로 **${target}** 웹앱을 만들어줘.
+
+- '꼭 필요한 기능' 1순위부터 차례로 넣고, '화면 묘사'대로 화면을 구성해줘.
+- 하나의 HTML 파일로 동작하게 만들어줘. (CSS·JavaScript 포함)
+- 누구나 쉽게 쓸 수 있게: 큰 글자와 버튼, 충분한 색 대비, 쉬운 말.
+- 저장할 정보는 나중에 Canva 시트로 옮길 거라서, 지금은 화면 안에서만 동작해도 괜찮아.
+- 이름·전화번호 같은 개인정보는 넣지 마.
+- 다 만들면 무엇을 만들었는지, 내가 직접 확인해 볼 점은 무엇인지 쉽게 알려줘.`;
 }
 
 export function buildCodingPrompt(project: ProjectDoc, mode: PromptMode, opts: PromptOptions = {}): string {

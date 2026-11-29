@@ -1,6 +1,6 @@
 "use client";
 
-import { hidesDesignDiagrams } from "@/lib/constants";
+import { hidesDesignDiagrams, isContestLab } from "@/lib/constants";
 import { useEffect, useRef, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
@@ -242,10 +242,12 @@ function ReviseStage({
             </div>
           </Field>
 
-          <Field label="저장할 정보">
+          <Field label={isContestLab(sessionCode) ? "저장할 정보 (추후 캔바 시트를 활용해서 저장해 주세요.)" : "저장할 정보"}>
             <Input value={prd.dataToStore} onChange={(e) => setPrd({ ...prd, dataToStore: e.target.value })} />
           </Field>
 
+          {!isContestLab(sessionCode) && (
+          <>
           <Field label="성공의 기준">
             <Input value={prd.successMetric} onChange={(e) => setPrd({ ...prd, successMetric: e.target.value })} />
           </Field>
@@ -257,6 +259,8 @@ function ReviseStage({
               <Input value={prd.ethicsCheck.fairness.note} onChange={(e) => setEthicsNote("fairness", e.target.value)} placeholder="🤝 공정성 — 어떻게 지킬까요?" />
             </div>
           </Field>
+          </>
+          )}
         </div>
 
         <div className="mt-6 flex gap-2">

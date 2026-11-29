@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath } from "@/lib/paths";
-import { PRD_FIELDS, SEEDLING_PRD_TEMPLATE, hidesDesignDiagrams, peerText } from "@/lib/constants";
+import { PRD_FIELDS, SEEDLING_PRD_TEMPLATE, hidesDesignDiagrams, isContestLab, peerText } from "@/lib/constants";
 import { advanceProject } from "@/lib/actions";
 import type { PrdData, ProjectDoc, StudentDoc } from "@/lib/types";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
@@ -72,8 +72,11 @@ export function PrdStage({
     }
   }
 
-  const complete =
-    prd.oneLiner.trim() &&
+  // 교내 대회(Canva AI): AI 기능·성공 기준·수용 기준·윤리 체크 없이 간단한 설계도.
+  const contest = isContestLab(sessionCode);
+  const complete = contest
+    ? prd.oneLiner.trim() && prd.usersNote.trim() && prd.coreFeatures.some((f) => f.trim()) && prd.screen.trim() && prd.dataToStore.trim()
+    : prd.oneLiner.trim() &&
     prd.usersNote.trim() &&
     prd.coreFeatures.some((f) => f.trim()) &&
     prd.aiFeature.needed &&
@@ -101,7 +104,7 @@ export function PrdStage({
     <main className="mx-auto max-w-2xl px-4 py-6">
       <Card>
         <h2 className="mb-1 text-lg font-black">설계도 작성</h2>
-        <p className="mb-5 text-sm text-slate-500">10개 항목을 채워 나만의 설계도를 완성해보세요.</p>
+        <p className="mb-5 text-sm text-slate-500">{contest ? "7개" : "10개"} 항목을 채워 나만의 설계도를 완성해보세요.</p>
 
         <div className="space-y-6">
           <FieldWithHelp fieldId="problem" student={student} hints={hints} hintLoading={hintLoading} onHint={fetchHint}>
@@ -161,6 +164,7 @@ export function PrdStage({
             </Field>
           </FieldWithHelp>
 
+          {!contest && (
           <FieldWithHelp fieldId="aiFeature" student={student} hints={hints} hintLoading={hintLoading} onHint={fetchHint}>
             <Field label="6. AI 기능 넣기" hint="불필요도 정답일 수 있어요!">
               <div className="mb-2 flex gap-2">
@@ -186,19 +190,22 @@ export function PrdStage({
               )}
             </Field>
           </FieldWithHelp>
+          )}
 
           <FieldWithHelp fieldId="screen" student={student} hints={hints} hintLoading={hintLoading} onHint={fetchHint}>
-            <Field label="7. 화면 그리기">
+            <Field label={contest ? "6. 화면 묘사하기" : "7. 화면 그리기"}>
               <Textarea rows={3} value={prd.screen} onChange={(e) => update("screen", e.target.value)} placeholder={ph("screen", "화면 구성을 글로 설명해보세요")} />
             </Field>
           </FieldWithHelp>
 
           <FieldWithHelp fieldId="dataToStore" student={student} hints={hints} hintLoading={hintLoading} onHint={fetchHint}>
-            <Field label="8. 저장할 정보">
+            <Field label={contest ? "7. 저장할 정보 (추후 캔바 시트를 활용해서 저장해 주세요.)" : "8. 저장할 정보"}>
               <Input value={prd.dataToStore} onChange={(e) => update("dataToStore", e.target.value)} placeholder={ph("dataToStore", "")} />
             </Field>
           </FieldWithHelp>
 
+          {!contest && (
+          <>
           <FieldWithHelp fieldId="successMetric" student={student} hints={hints} hintLoading={hintLoading} onHint={fetchHint}>
             <Field label="9. 성공의 기준">
               <Input value={prd.successMetric} onChange={(e) => update("successMetric", e.target.value)} placeholder={ph("successMetric", "")} />
@@ -254,6 +261,8 @@ export function PrdStage({
               </div>
             </Field>
           </FieldWithHelp>
+          </>
+          )}
         </div>
 
         {editMode ? (

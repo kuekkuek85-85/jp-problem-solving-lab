@@ -224,7 +224,7 @@ export default function StudentPage() {
         sessionCode={sessionCode}
       />
 
-      {/* 교내 대회: 문제 정의·설계도 단계는 복사·붙여넣기·오른쪽 클릭 금지 */}
+      {/* 교내 대회: 제출 단계를 뺀 모든 단계에서 복사·붙여넣기·오른쪽 클릭 금지 */}
       {stage === "analyze" && (
         <NoCopyPaste enabled={skipOnboarding}>
           <AnalyzeStage sessionCode={sessionCode} student={student} project={project} />
@@ -235,12 +235,19 @@ export default function StudentPage() {
           <PrdStage sessionCode={sessionCode} student={student} project={project} />
         </NoCopyPaste>
       )}
-      {stage === "grillme" && <GrillmeStage sessionCode={sessionCode} student={student} project={project} />}
+      {stage === "grillme" && (
+        <NoCopyPaste enabled={skipOnboarding}>
+          <GrillmeStage sessionCode={sessionCode} student={student} project={project} />
+        </NoCopyPaste>
+      )}
       {stage === "coding" &&
         (contestUsesStudio(sessionCode) ? (
           <VibeStudio key={project.id} sessionCode={sessionCode} student={student} project={project} />
         ) : (
-          <CodingStage sessionCode={sessionCode} student={student} project={project} />
+          // 대회: 구현 단계도 직접 복사·붙여넣기 금지(프롬프트·계정은 「복사」 버튼으로만 복사)
+          <NoCopyPaste enabled={skipOnboarding}>
+            <CodingStage sessionCode={sessionCode} student={student} project={project} />
+          </NoCopyPaste>
         ))}
       {stage === "submit" && <SubmitStage sessionCode={sessionCode} student={student} project={project} />}
 

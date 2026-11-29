@@ -44,7 +44,8 @@ export function CodingStage({
   // 교내 대회: 외부 Canva AI(학급 Pro)로 구현 — 한 파일 HTML, 한 번에 구현.
   const contest = isContestLab(sessionCode);
 
-  const [tab, setTab] = useState<TabKey>("agents");
+  // 대회는 가치관·설계서 탭 없이 "프롬프트 하나(설계서 + 구현 지시)"만.
+  const [tab, setTab] = useState<TabKey>(contest ? "prompt" : "agents");
   // 러버블은 앱(멀티파일) 구조라 '편하게 구현 + 제출용 HTML 별도'(app)를, 그 외는 '단일 통합 HTML'(single)을 기본값으로.
   const [promptMode, setPromptMode] = useState<PromptMode>(appLike ? "app" : "single");
 
@@ -82,8 +83,7 @@ export function CodingStage({
 
   // Canva AI 채팅에는 파일 대신 한 번에 붙여넣기 — 세 파일을 하나로 묶어 복사.
   async function copyAll() {
-    const all = `[가치관 — AGENTS.md]\n${agentsText}\n\n[설계서 — spec.md]\n${specText}\n\n[구현 지시]\n${promptText}`;
-    await navigator.clipboard.writeText(all);
+    await navigator.clipboard.writeText(promptText);
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
   }
@@ -185,7 +185,7 @@ export function CodingStage({
               </div>
             </li>
             <li>
-              <b>2. 설계서 넘기기</b> — Canva AI에서 <b>코드(Code)</b>로 만들기를 고르고, 아래 「📦 세 파일 한 번에 복사」를 눌러 채팅창에 붙여넣고 보내요.
+              <b>2. 프롬프트 넘기기</b> — Canva AI에서 <b>코드(Code)</b>로 만들기를 고르고, 아래 「📋 프롬프트 복사」를 눌러 채팅창에 붙여넣고 보내요. (설계서가 함께 들어 있어요)
             </li>
             <li>
               <b>3. 대화로 고치기</b> — 미리보기를 직접 눌러 보며 &quot;이 부분은 이렇게 바꿔줘&quot;처럼 하나씩 요청해요. 오류가 보이면 그 오류 문구를 그대로 붙여넣고 고쳐 달라고 해요.
@@ -196,13 +196,18 @@ export function CodingStage({
             </li>
           </ol>
           <Button className="mt-3 w-full" onClick={copyAll}>
-            {copiedAll ? "복사 완료! Canva AI 채팅창에 붙여넣으세요 ✅" : "📦 세 파일 한 번에 복사 (가치관 + 설계서 + 구현 지시)"}
+            {copiedAll ? "복사 완료! Canva AI 채팅창에 붙여넣으세요 ✅" : "📋 프롬프트 복사 (설계서 + 구현 지시)"}
           </Button>
-          <p className="mt-1.5 text-[11px] text-slate-400">아래 탭에서 내용을 먼저 고쳐도 돼요. 고친 내용이 그대로 복사돼요. (Canva 메뉴 이름은 화면에 따라 조금 다를 수 있어요)</p>
+          <p className="mt-1.5 text-[11px] text-slate-400">아래 프롬프트를 먼저 고쳐도 돼요. 고친 내용이 그대로 복사돼요. (Canva 메뉴 이름은 화면에 따라 조금 다를 수 있어요)</p>
         </Card>
       )}
       <Card>
-        <h2 className="mb-1 text-lg font-black">바이브 코딩 — 설계서 넘기기</h2>
+        <h2 className="mb-1 text-lg font-black">{contest ? "구현 프롬프트" : "바이브 코딩 — 설계서 넘기기"}</h2>
+        {contest ? (
+          <p className="mb-4 text-sm text-slate-500">
+            위쪽에 <b>내 설계서</b>, 아래쪽에 <b>구현 요청</b>이 하나로 묶여 있어요. 확인·수정한 뒤 통째로 Canva AI에 넘기면 돼요.
+          </p>
+        ) : (
         <p className="mb-4 text-sm text-slate-500">
           설계한 내용을 <b>3개의 파일</b>로 정리했어요. 내용을 확인·수정한 뒤, AI 도구에 그대로 넘겨 구현하면 됩니다.
           <br />
@@ -210,9 +215,10 @@ export function CodingStage({
             ① 가치관(AGENTS.md) = 지킬 원칙 · ② 설계서(spec.md) = 기획·설계·플로우 · ③ 프롬프트 = 구현 지시
           </span>
         </p>
+        )}
 
         {/* 탭 */}
-        <div className="mb-3 flex gap-1 rounded-xl bg-slate-100 p-1">
+        <div className={`mb-3 flex gap-1 rounded-xl bg-slate-100 p-1 ${contest ? "hidden" : ""}`}>
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -228,7 +234,7 @@ export function CodingStage({
 
         {/* 파일명 + 안내 */}
         <div className="mb-2 flex items-center justify-between">
-          <code className="rounded bg-slate-900 px-2 py-0.5 text-xs font-bold text-slate-100">{currentFile}</code>
+          {contest ? <span /> : <code className="rounded bg-slate-900 px-2 py-0.5 text-xs font-bold text-slate-100">{currentFile}</code>}
           <button onClick={regenerate} className="text-xs font-bold text-slate-400 underline" title="설계 내용 기준으로 다시 만들기">
             ↻ 설계 기준으로 새로고침
           </button>
@@ -304,14 +310,16 @@ export function CodingStage({
           <Button className="flex-1" onClick={copyCurrent}>
             {copied ? "복사 완료! ✅" : "📋 복사하기"}
           </Button>
-          <Button variant="secondary" className="flex-1" onClick={() => downloadText(currentFile, current)}>
-            ⬇️ {currentFile} 다운로드
-          </Button>
+          {!contest && (
+            <Button variant="secondary" className="flex-1" onClick={() => downloadText(currentFile, current)}>
+              ⬇️ {currentFile} 다운로드
+            </Button>
+          )}
         </div>
 
         <p className="mt-3 text-xs text-slate-500">
           {contest ? (
-            <>위 안내대로 <b>Canva AI</b>에 붙여넣어 구현하세요. 탭별로 따로 복사해도 돼요.</>
+            <>복사한 프롬프트를 <b>Canva AI</b> 채팅창에 붙여넣어 구현하세요.</>
           ) : chatgptSite ? (
             <>
               오늘은 <b>ChatGPT의 사이트(웹앱) 만들기 기능</b>에 세 파일을 올리고(또는 붙여넣고) 프롬프트를 보내보세요. 미리보기를 보며 대화로 고치고, 필요하면

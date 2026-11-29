@@ -101,12 +101,15 @@ export interface PromptOptions {
   useDesignSystem?: boolean; // 디자인 시스템을 미리 불러온 경우에만 [디자인] 지시 포함
 }
 
-// 교내 대회(Canva AI)용 간단 구현 지시 — 태스크·수용 기준 없이 설계서 기반으로 한 번에.
+// 교내 대회(Canva AI)용 프롬프트 하나 — 위에 설계서, 아래에 구현 지시(가치관·태스크·수용 기준 없음).
 export function buildContestPrompt(project: ProjectDoc): string {
   const target = project.prd.oneLiner?.trim() || project.requestTitle;
-  return `# 구현 요청
+  return `${buildSpecMd(project, { simple: true }).replace(/^# spec\.md — /, "# 설계서 — ")}
+---
 
-위의 **가치관(AGENTS.md)** 과 **설계서(spec.md)** 를 바탕으로 **${target}** 웹앱을 만들어줘.
+# 구현 요청
+
+위의 **설계서**를 바탕으로 **${target}** 웹앱을 만들어줘.
 
 - '꼭 필요한 기능' 1순위부터 차례로 넣고, '화면 묘사'대로 화면을 구성해줘.
 - 하나의 HTML 파일로 동작하게 만들어줘. (CSS·JavaScript 포함)

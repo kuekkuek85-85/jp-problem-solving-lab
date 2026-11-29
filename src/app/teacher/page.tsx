@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadTeacherPin, saveTeacherPin } from "@/lib/local-auth";
-import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, CONTEST_LOGIN_DEFAULT, TRAINING_COHORTS, trainingLabel } from "@/lib/constants";
+import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, contestIsDefaultNow, parentIsDefaultNow, TRAINING_COHORTS, trainingLabel } from "@/lib/constants";
 import { useHelpRequests, usePresentation, useRequests, useSession, useStudents, useSubmissions, useReflections } from "@/lib/hooks";
 import { Button, Card, Input, Spinner } from "@/components/ui";
 import { StageControlBar } from "@/components/teacher/StageControlBar";
@@ -23,9 +23,11 @@ type Mode = "student" | "training" | "contest";
 export default function TeacherPage() {
   const [pin, setPin] = useState<string | null>(() => loadTeacherPin());
   // 마지막으로 보던 모드(학생용/교사 연수용)를 기억해 새로고침해도 유지한다.
-  // 대회 기간(CONTEST_LOGIN_DEFAULT)에는 항상 '🏆 대회' 모드로 시작한다. 그 외에는 마지막으로 보던 모드를 복원.
+  // 11/30 대회 전에는 '🏆 대회', 대회 후~당일 밤(학부모 연수)에는 '교사 연수용'(기수 기본값=학부모 세션)으로 시작.
+  // 그 외에는 마지막으로 보던 모드를 복원.
   const [mode, setModeState] = useState<Mode>(() => {
-    if (CONTEST_LOGIN_DEFAULT) return "contest";
+    if (contestIsDefaultNow()) return "contest";
+    if (parentIsDefaultNow()) return "training";
     try {
       const v = localStorage.getItem("jp-teacher-mode");
       return v === "training" || v === "contest" ? v : "student";
@@ -208,7 +210,7 @@ function Dashboard({
                 onClick={() => setCohortId(c.id)}
                 className={`rounded-full px-3 py-1.5 ${cohortId === c.id ? "bg-white text-amber-800 shadow" : "text-amber-600/70"}`}
               >
-                {c.no}기 ({c.date})
+                {c.short ?? `${c.no}기`} ({c.date})
               </button>
             ))}
           </div>

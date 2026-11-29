@@ -6,7 +6,7 @@ import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { sessionPath, studentPath } from "@/lib/paths";
 import { emptyStudent } from "@/lib/factories";
-import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, CONTEST_LOGIN_DEFAULT, trainingLabel } from "@/lib/constants";
+import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, contestIsDefaultNow, trainingLabel } from "@/lib/constants";
 import { saveStudentAuth, saveTeacherPin } from "@/lib/local-auth";
 import { Button, Card, Input } from "@/components/ui";
 // 교장선생님 말씀(환영) 팝업은 2회차 수업부터 숨김. 다시 켜려면 아래 <WelcomePopup />를 복원.
@@ -53,7 +53,7 @@ function idFromName(name: string): string {
 function StudentLogin() {
   const router = useRouter();
   // 대회 기간에는 '🏆 대회 참가'가 기본 탭.
-  const [mode, setMode] = useState<"studentNo" | "nameOnly" | "contest">(CONTEST_LOGIN_DEFAULT ? "contest" : "nameOnly");
+  const [mode, setMode] = useState<"studentNo" | "nameOnly" | "contest">(() => (contestIsDefaultNow() ? "contest" : "nameOnly"));
   const imeEnterRef = useRef(false);
   const [name, setName] = useState("");
   const [studentNo, setStudentNo] = useState("");

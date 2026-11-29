@@ -49,7 +49,9 @@ export function SubmitStage({
   // 링크+HTML을 함께 저장하는 방식(연수·대회). 학생 수업은 링크/파일 중 하나.
   const both = training || contest;
   const lovable = training && trainingTrack(sessionCode) === "lovable";
-  const htmlRequired = training; // 발표자료 퀄리티를 위해 모든 연수 트랙에서 HTML 필수
+  // 학부모 연수(ChatGPT 사이트): 퍼블리시 링크가 산출물이라 HTML은 선택.
+  const chatgptSite = training && trainingTrack(sessionCode) === "chatgpt";
+  const htmlRequired = training && !chatgptSite; // 교사 연수는 발표자료 퀄리티를 위해 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
   const complete = contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
@@ -287,7 +289,9 @@ export function SubmitStage({
           {contest
             ? "스튜디오에서 만든 최종 화면(HTML)과 함께, AI 결과를 어떻게 검토·개선했는지와 참고 자료 출처를 적어 제출해요."
             : training
-            ? lovable
+            ? chatgptSite
+              ? "ChatGPT 사이트에서 퍼블리시(공개)한 링크와 한 줄 소개를 제출해 주세요. (HTML은 선택)"
+              : lovable
               ? "Lovable 게시(배포) 링크와 발표용 HTML을 모두 제출해주세요. (둘 다 필수)"
               : "산출물 링크와 HTML(파일 업로드 또는 코드 붙여넣기)을 모두 제출해주세요. (둘 다 필수)"
             : "완성한 산출물의 링크를 내거나, 파일을 올려주세요."}
@@ -349,8 +353,8 @@ export function SubmitStage({
           ) : training ? (
             <>
               <div>
-                <label className="mb-1 block text-sm font-bold text-slate-800">{lovable ? "Lovable 게시(배포) 링크(URL)" : "산출물 링크(URL)"} <span className="text-red-500">*</span></label>
-                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={lovable ? "https://... (Lovable Publish 링크)" : "https://... (배포 주소·공유 링크)"} />
+                <label className="mb-1 block text-sm font-bold text-slate-800">{chatgptSite ? "ChatGPT 사이트 퍼블리시(공개) 링크(URL)" : lovable ? "Lovable 게시(배포) 링크(URL)" : "산출물 링크(URL)"} <span className="text-red-500">*</span></label>
+                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={chatgptSite ? "https://... (퍼블리시한 공개 링크)" : lovable ? "https://... (Lovable Publish 링크)" : "https://... (배포 주소·공유 링크)"} />
               </div>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">HTML — 파일 업로드 또는 코드 붙여넣기 {htmlRequired ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(선택)</span>}</label>

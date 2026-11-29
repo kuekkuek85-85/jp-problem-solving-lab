@@ -12,19 +12,22 @@ export const TRAINING_LAB_ID = "training"; // 교사 연수 1기(10/21) — 하�
 // track: 'simple' = 프롬프트 붙여넣기형(Canva AI·Gemini·ChatGPT·Claude),
 //        'dev' = 개발 파이프라인형(Codex·Claude Code + GitHub·Firestore·Vercel),
 //        'lovable' = Lovable로 구현(Lovable Cloud·Supabase·Lovable AI + GitHub 백업)
-export type TrainingTrack = "simple" | "dev" | "lovable";
-export interface TrainingCohort { id: string; no: number; label: string; date: string; track: TrainingTrack }
+//        'chatgpt' = ChatGPT의 사이트(웹앱) 만들기 기능으로 구현(DB·퍼블리시 포함)
+export type TrainingTrack = "simple" | "dev" | "lovable" | "chatgpt";
+// audience: 'teacher'(기본) = 교사 연수, 'parent' = 학부모 연수(설문·성찰·피드백 문구가 학부모용)
+export interface TrainingCohort { id: string; no: number; label: string; date: string; track: TrainingTrack; audience?: "teacher" | "parent"; short?: string }
 export const TRAINING_COHORTS: TrainingCohort[] = [
   { id: "training", no: 1, label: "교사 연수 1기", date: "10/21", track: "simple" },
   { id: "training2", no: 2, label: "교사 연수 2기", date: "10/28", track: "dev" },
   { id: "training3", no: 3, label: "교사 연수 3기", date: "성수중 11/5", track: "simple" },
   { id: "training4", no: 4, label: "교사 연수 4기", date: "11/11", track: "lovable" },
   { id: "training5", no: 5, label: "교사 연수 5기", date: "11/23 서울시교육청", track: "simple" },
+  { id: "parent1", no: 6, label: "학부모 연수 · 중원중", date: "11/30 19시", track: "chatgpt", audience: "parent", short: "학부모(중원중)" },
 ];
 
 // 이름(성함)만으로 입장하는 연수 참가자가 기본 배정되는 '현재 진행' 연수.
 // 새 기수를 시작하면 이 값만 해당 id로 바꾸면 된다.
-export const ACTIVE_TRAINING_LAB_ID = "training5"; // 5기(11/23, 서울시교육청 코딩 수업 3단계)
+export const ACTIVE_TRAINING_LAB_ID = "parent1"; // 중원중 학부모 연수(11/30 19:00~21:00, ChatGPT 사이트)
 
 const TRAINING_LAB_IDS = new Set(TRAINING_COHORTS.map((c) => c.id));
 export const isTrainingLab = (sessionCode: string) => TRAINING_LAB_IDS.has(sessionCode);
@@ -34,8 +37,17 @@ export const isTrainingLab = (sessionCode: string) => TRAINING_LAB_IDS.has(sessi
 // AI는 외부 도구 대신 플랫폼 안 '바이브 코딩 스튜디오'(OpenAI → 실패 시 Gemini)를 쓰고 모든 프롬프트가 저장된다.
 export const CONTEST_LAB_ID = "contest2026";
 export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
-// true인 동안 로그인 화면 기본 탭이 '🏆 대회 참가', 교사 대시보드 기본 모드가 '🏆 대회'가 된다(대회 후 false로).
-export const CONTEST_LOGIN_DEFAULT = true;
+// 같은 날(11/30) 대회(15~17시)와 학부모 연수(19~21시)가 이어지므로 기본 화면을 시각으로 나눈다.
+// - 이 시각 전: 로그인 기본 탭 '🏆 대회 참가', 교사 대시보드 기본 모드 '🏆 대회'
+// - 그 이후 ~ 연수 당일 끝: 로그인 기본 탭 '이름으로 입장(연수)', 교사 대시보드 '교사 연수용(학부모 세션)'
+export const CONTEST_DEFAULT_UNTIL = Date.parse("2026-11-30T18:00:00+09:00");
+export const PARENT_DEFAULT_UNTIL = Date.parse("2026-12-01T00:00:00+09:00");
+export function contestIsDefaultNow(now = Date.now()): boolean {
+  return now < CONTEST_DEFAULT_UNTIL;
+}
+export function parentIsDefaultNow(now = Date.now()): boolean {
+  return now >= CONTEST_DEFAULT_UNTIL && now < PARENT_DEFAULT_UNTIL;
+}
 export const isContestLab = (sessionCode: string) => sessionCode === CONTEST_LAB_ID;
 // 대회 1인당 스튜디오 요청 상한·세션 총량(비용 보호). 환경변수로 덮어쓸 수 있다(서버).
 export const CONTEST_AI_PER_STUDENT = 40;
@@ -79,6 +91,10 @@ export function trainingLabel(sessionCode: string): string {
 // 기수의 트랙(간단형/개발형). 기수가 아니면 'simple'로 간주.
 export function trainingTrack(sessionCode: string): TrainingTrack {
   return trainingCohort(sessionCode)?.track ?? "simple";
+}
+// 학부모 연수 여부(설문·성찰·피드백·안내 문구를 학부모용으로)
+export function isParentLab(sessionCode: string): boolean {
+  return trainingCohort(sessionCode)?.audience === "parent";
 }
 
 // 교사 연수 참가자(이름 로그인, id 'edu-')에게는 '친구'를 '동료'로 표기한다. 학생에겐 그대로.
@@ -129,6 +145,9 @@ export function levelFromScore(score: number): Level {
 }
 
 // ── 교사 연수 사전 설문 ──────────────────────────────────────
+// 학부모 연수 사전 설문의 '사용해 본 도구' 보기
+export const TRAINING_TOOLS_PARENT: string[] = ["ChatGPT", "Gemini", "Claude", "Copilot", "뤼튼", "Canva AI"];
+
 export const TRAINING_TOOLS: string[] = [
   "Canva AI",
   "Antigravity",
@@ -588,7 +607,15 @@ export const REFLECTION_QUESTIONS_TRAINING = [
   { id: "next", label: "③ 향후 학교에 돌아가서 나의 다짐" },
 ] as const;
 
+// 학부모 연수용 소감 문항(3문항). ReflectionDoc 필드(proud/aiLiteracy/next)에 매핑.
+export const REFLECTION_QUESTIONS_PARENT = [
+  { id: "proud", label: "① 오늘 직접 만들어 보며 새롭게 알게 된 점은?" },
+  { id: "aiLiteracy", label: "② 자녀가 생성형 AI를 쓸 때, 생각을 AI에 맡기지 않도록 집에서 도울 수 있는 방법은?" },
+  { id: "next", label: "③ 오늘 만든 도구로 아이와 해 보고 싶은 것" },
+] as const;
+
 export function reflectionQuestionsForLab(sessionCode: string) {
+  if (isParentLab(sessionCode)) return REFLECTION_QUESTIONS_PARENT;
   return isTrainingLab(sessionCode) ? REFLECTION_QUESTIONS_TRAINING : REFLECTION_QUESTIONS;
 }
 
@@ -718,14 +745,76 @@ export const SEED_SLIDES_CONTEST: string[] = [
 - **누구나 쉽고 편리하게** 쓸 수 있는 웹앱으로 해결해요.`,
 ];
 
+// ── 학부모 연수(중원중 11/30) — 마음 교육: 부모·자녀 소통 + 사회정서 ──────────
+export const SEED_REQUESTS_PARENT: SeedRequest[] = [
+  { title: "😊 우리 아이 감정 날씨 일기", summary: "아이가 그날 기분을 날씨(☀️⛅🌧️⛈️)로 고르고 한 줄을 남기면, 부모는 한 주의 마음 흐름을 보며 대화를 시작할 수 있는 도구", difficulty: "growing" },
+  { title: "🃏 저녁 식탁 가족 대화 카드", summary: "식탁에서 한 장씩 뽑아 가족이 함께 답하는 질문 카드. 아이 나이에 맞는 질문과 '오늘의 대화' 한 줄 기록", difficulty: "seedling" },
+  { title: "💌 가족 칭찬·감사 릴레이", summary: "가족끼리 칭찬과 고마움을 쪽지로 주고받고, 한 달 동안 모인 마음을 함께 돌아보는 보드", difficulty: "seedling" },
+  { title: "🗣️ '나 전달법' 대화 연습기", summary: "화가 날 때 하는 말을 '나 전달법(I-message)'으로 바꿔 보는 연습 도구 — 부모와 아이가 함께 써 보는 갈등 대화 연습", difficulty: "growing" },
+  { title: "📱 우리 가족 디지털 사용 약속", summary: "스마트폰·게임 사용 약속을 가족이 함께 정하고, 지킨 날을 체크하며 서로 칭찬하는 도구", difficulty: "growing" },
+  { title: "📖 마음 단어 사전", summary: "'짜증나' 하나로 끝내지 않고, 상황별로 내 마음에 꼭 맞는 감정 단어를 찾아 표현해 보는 사회정서 학습 도구", difficulty: "seedling" },
+];
+
+export const SEED_SLIDES_PARENT: string[] = [
+  `# 👨‍👩‍👧 학부모도 이제 개발자!
+- 오늘의 주제: **바이브코딩으로 마음 교육하기**
+- 코드를 몰라도 괜찮아요. **말로 설명하면 AI가 만들어 주는** 시대예요.
+- 오늘의 목표: **우리 가족 마음 교육 도구** 하나를 직접 만들어 공개 링크까지!`,
+
+  `# 💬 바이브 코딩이란?
+- 코드를 직접 쓰지 않고, AI에게 **자연어(우리말)로 요청해** 웹·앱을 만드는 방식이에요.
+- 그런데 결과의 품질은 **무엇을, 누구를 위해 만들지 얼마나 잘 생각했는지**에 달려 있어요.
+- 그래서 오늘은 **생각(설계) → 만들기** 순서로 가요.`,
+
+  `# 🧭 오늘의 흐름 (2시간)
+1. 입장 · 간단 설문 · 나의 가치관
+2. 의뢰 고르기 — 우리 가족의 마음 고민
+3. 의뢰 분석 → 설계도 → AI 검토
+4. **ChatGPT 사이트 기능으로 만들기** → 저장(DB) → **퍼블리시(공개)**
+5. 링크 제출 · 소감 나누기`,
+
+  `# 🎖️ 입장하기
+- 로그인 화면 → **이름으로 입장(연수)** → 이름(또는 별칭) 입력
+- ⚠️ 같은 이름이면 같은 계정이 돼요. 겹치지 않게 적어 주세요.
+- 다시 들어오면 하던 곳부터 이어서 할 수 있어요.`,
+
+  `# 📋 의뢰 예시 — 마음 교육
+- 😊 감정 날씨 일기 · 🃏 가족 대화 카드 · 💌 칭찬·감사 릴레이
+- 🗣️ '나 전달법' 대화 연습기 · 📱 가족 디지털 사용 약속 · 📖 마음 단어 사전
+- 우리 집만의 고민이 있다면 **'+ 의뢰 등록 요청'** 으로 올려 주세요!`,
+
+  `# 🛡️ 안전하게 만들기
+- 아이의 **실명·사진·학교·연락처**는 AI에 넣지 않아요.
+- 마음 기록은 민감한 정보예요. **가족만 볼 수 있게** 만들어요(공개 범위 확인).
+- AI가 만든 결과는 **그대로 믿지 말고** 한 번 더 확인해요.
+- 걱정되는 마음 신호는 앱이 아니라 **선생님·전문가와 함께** 살펴요.`,
+
+  `# 📐 설계도 → 🔥 AI 검토
+- 누가 · 언제 · 무엇이 불편한지 → **꼭 필요한 기능** · 화면 · 성공 기준
+- AI 코치의 날카로운 질문에 답하며 **설계도를 다듬어요**.
+- 설계가 구체적일수록 결과가 좋아져요.`,
+
+  `# ⚡ ChatGPT 사이트 기능으로 만들기
+- 코딩 단계의 3탭(**가치관 · 설계서 · 프롬프트**)을 복사하거나 내려받아요.
+- ChatGPT의 **사이트(웹앱) 만들기** 기능에 넣고 프롬프트를 보내요.
+- 미리보기를 보며 "글씨 크게", "저장되게 해줘"처럼 **대화하듯** 고쳐요.
+- 필요하면 **데이터 저장(DB)** 을 붙이고, 마지막에 **퍼블리시(공개)** 해 링크를 받아요.`,
+
+  `# 🚀 제출 · 나눔
+- **퍼블리시한 공개 링크**와 한 줄 소개를 제출해요.
+- 오늘 만든 도구로 **아이와 무엇을 해 보고 싶은지** 소감을 남겨 주세요.`,
+];
+
 // lab(학생용/연수용/대회)에 맞는 시드 선택 — 기수·대회 전용 시드가 있으면 우선.
 const COHORT_SEED_REQUESTS: Record<string, SeedRequest[]> = {
   training5: SEED_REQUESTS_TRAINING_5,
   [CONTEST_LAB_ID]: SEED_REQUESTS_CONTEST,
+  parent1: SEED_REQUESTS_PARENT,
 };
 const COHORT_SEED_SLIDES: Record<string, string[]> = {
   training5: SEED_SLIDES_TRAINING_5,
   [CONTEST_LAB_ID]: SEED_SLIDES_CONTEST,
+  parent1: SEED_SLIDES_PARENT,
 };
 export function seedRequestsForLab(sessionCode: string): SeedRequest[] {
   if (COHORT_SEED_REQUESTS[sessionCode]) return COHORT_SEED_REQUESTS[sessionCode];

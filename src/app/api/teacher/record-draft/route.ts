@@ -3,7 +3,7 @@ import { stripMarkdown } from "@/lib/plain-text";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { generateJson, generateText, providerForLab } from "@/lib/gemini";
 import { checkTeacherPin } from "../../_lib/auth";
-import { LAB_ID, isTrainingLab } from "@/lib/constants";
+import { LAB_ID, isParentLab, isTrainingLab } from "@/lib/constants";
 import type { HelpRequestDoc, ProjectDoc, ReflectionDoc, StudentDoc } from "@/lib/types";
 
 // 생기부(창의적 체험활동 동아리활동 특기사항 / 교과 세부능력 및 특기사항) 문구 초안 생성.
@@ -37,6 +37,21 @@ const SYSTEM_TRAINING = `당신은 교사 연수의 강사 '이승엽'입니다.
 - 대상 선생님의 실명은 본문에 넣지 않고 '선생님' 호칭을 사용합니다.
 - 활동 근거가 빈약하면 무리하게 늘리지 말고 확인된 내용만으로 작성합니다.
 - 마크다운 기호(별표 두 개, 백틱, 샵 기호)는 쓰지 않습니다. 코드·태그 이름도 따옴표나 백틱 기호 없이 일반 글로 씁니다.`;
+
+// 학부모 연수용: 강사 '이승엽'이 참가 학부모님께 드리는 피드백(마음 교육·자녀 소통 도구 만들기).
+const SYSTEM_PARENT = `당신은 학부모 연수의 강사 '이승엽'입니다. 참가하신 학부모님이 '바이브 코딩'으로 가정의 마음 교육(부모·자녀 소통, 사회정서) 고민을 해결하는 도구를 만든 활동(설계도와 산출물 소개)을 바탕으로, 그 학부모님께 드리는 '강사 피드백'을 작성합니다.
+
+[피드백에 꼭 담을 내용]
+1. 설계–산출물 일치도: 처음 설계(꼭 필요한 기능·화면·성공 기준)와 실제 만든 도구가 얼마나 맞는지, 잘 구현된 점과 빠지거나 달라진 점을 쉽게 짚어 줍니다. 업로드된 HTML이나 링크 페이지 내용이 있으면 그것을 근거로, 없으면 소개·설계 내용을 근거로 조심스럽게 판단합니다.
+2. 가정에서의 기대 효과: 이 도구를 아이와 함께 쓸 때 기대되는 변화와, 더 잘 쓰기 위한 현실적인 제안 한 가지(예: 함께 쓰는 시간·대화 방법).
+3. 활동 피드백: 아이의 마음을 생각한 설계, 개인정보·마음 기록 보호, AI 결과를 확인한 태도 등 잘하신 점과 격려.
+
+[형식·어조]
+- 존댓말, 따뜻하고 쉬운 말. 전문 용어는 풀어서. 과장 없이 담백하게.
+- 세 부분을 '■ 설계–산출물 일치도', '■ 가정에서의 기대 효과', '■ 활동 피드백' 소제목으로 나눕니다.
+- 대상의 실명은 쓰지 않고 '학부모님' 호칭을 사용합니다. 자녀 정보는 추측하지 않습니다.
+- 마크다운 기호(별표 두 개, 백틱, 샵 기호)는 쓰지 않습니다.
+- 활동 근거가 빈약하면 무리하게 늘리지 말고 확인된 내용만으로 작성합니다.`;
 
 const OUT_JSON = `\n\n[출력 형식] 아래 JSON 하나만 출력합니다(코드펜스·설명 없이).
 {"draft": "문단 텍스트", "basis": ["문구가 근거한 활동 사실 3~6개(검토용, 짧은 구)"]}`;
@@ -184,7 +199,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const SYS = training ? SYSTEM_TRAINING : SYSTEM;
+  const parent = isParentLab(sessionCode);
+  const SYS = parent ? SYSTEM_PARENT : training ? SYSTEM_TRAINING : SYSTEM;
   // 교사 연수: 업로드된 산출물 HTML + 제출 링크의 실제 페이지 내용을 근거로 넣어 '진짜' 일치도 판단이 가능하게 한다.
   if (training) {
     const htmlParts = projects
@@ -217,7 +233,9 @@ export async function POST(req: Request) {
       );
     }
   }
-  const userPrompt = training
+  const userPrompt = parent
+    ? `다음은 학부모 연수에 참여한 한 학부모님이 '바이브 코딩'으로 가정의 마음 교육(부모·자녀 소통, 사회정서) 도구를 만들어 본 활동 기록입니다(비식별). 이를 근거로 지침에 맞는 '학부모님 피드백 초안'을 작성하세요.\n\n${digest.join("\n")}`
+    : training
     ? `다음은 교사 연수에 참여한 한 선생님이 '바이브 코딩'으로 행정 업무 문제를 해결해 본 활동 기록입니다(비식별). 이를 근거로 지침에 맞는 '선생님 피드백 초안'을 작성하세요.\n\n${digest.join("\n")}`
     : `다음은 한 학생이 '문제해결 연구소(AI 바이브 코딩)' 동아리 활동에서 남긴 활동 기록입니다(비식별). 이를 근거로 규칙에 맞는 생기부 특기사항 초안을 작성하세요.\n\n${digest.join("\n")}`;
 

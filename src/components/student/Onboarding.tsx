@@ -8,7 +8,9 @@ import {
   DIAGNOSTIC_QUESTIONS,
   ETHICS_PLEDGE_ITEMS,
   TRAINING_TOOLS,
+  TRAINING_TOOLS_PARENT,
   VIBE_CODING_ONELINE,
+  isParentLab,
   levelFromScore,
   levelFromSurvey,
   peerText,
@@ -19,6 +21,8 @@ import { Button, Card, Input, LevelBadge, Textarea } from "@/components/ui";
 export function Onboarding({ sessionCode, student }: { sessionCode: string; student: StudentDoc }) {
   // 이름으로 입장한 교사 연수 참가자는 사전 설문(survey), 학생은 기존 자가진단(diagnostic)을 거친다.
   const isTraining = student.studentId.startsWith("edu-");
+  // 학부모 연수는 설문 문구를 학부모용으로(담당 교과 → 자녀 학교급, 수업 도구 → 마음 교육 도구).
+  const parent = isParentLab(sessionCode);
   const firstDone = isTraining ? !!student.trainingSurvey : !!student.diagnostic;
   const [step, setStep] = useState<"intro" | "ethics" | "ready">(firstDone ? "ethics" : "intro");
 
@@ -53,7 +57,7 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
     setStep("ethics");
   }
 
-  const surveyComplete = !!subject.trim() && !!vibeExperience && !!workIdea.trim();
+  const surveyComplete = (parent || !!subject.trim()) && !!vibeExperience && !!workIdea.trim();
   async function submitSurvey() {
     if (!surveyComplete) return;
     setSaving(true);
@@ -128,18 +132,26 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
 
           <div className="space-y-6">
             <div>
-              <p className="mb-2 text-sm font-bold text-slate-800">1. 담당 교과를 적어 주세요.</p>
+              <p className="mb-2 text-sm font-bold text-slate-800">
+                {parent ? (
+                  <>
+                    1. 자녀의 학교급·학년을 적어 주세요. <span className="font-normal text-slate-400">(선택)</span>
+                  </>
+                ) : (
+                  "1. 담당 교과를 적어 주세요."
+                )}
+              </p>
               <Input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="예: 국어 / 수학 / 과학 / 영어 / 사회 / 음악 ..."
+                placeholder={parent ? "예: 중학교 1학년 / 초등 5학년 (이름은 적지 마세요)" : "예: 국어 / 수학 / 과학 / 영어 / 사회 / 음악 ..."}
               />
             </div>
 
             <div>
               <p className="mb-2 text-sm font-bold text-slate-800">2. 사용해 본 도구를 모두 골라 주세요. (복수 선택 가능)</p>
               <div className="flex flex-wrap gap-2">
-                {TRAINING_TOOLS.map((t) => (
+                {(parent ? TRAINING_TOOLS_PARENT : TRAINING_TOOLS).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -207,26 +219,29 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
             )}
 
             <div>
-              <p className="mb-1 text-sm font-bold text-slate-800">{vibeExperience === "yes" ? 6 : 5}. 오늘 만들고 싶은 교과 수업 플랫폼 / 수행평가 도구 아이디어를 적어 주세요.</p>
+              <p className="mb-1 text-sm font-bold text-slate-800">{vibeExperience === "yes" ? 6 : 5}. {parent ? "오늘 만들고 싶은 마음 교육·가족 소통 도구 아이디어를 적어 주세요." : "오늘 만들고 싶은 교과 수업 플랫폼 / 수행평가 도구 아이디어를 적어 주세요."}</p>
               <p className="mb-2 text-xs text-slate-400">💡 {VIBE_CODING_ONELINE}</p>
               <Textarea
                 rows={3}
                 value={workIdea}
                 onChange={(e) => setWorkIdea(e.target.value)}
-                placeholder="예: 수업 중 개념 퀴즈를 내고 자동 채점·집계하는 웹 / 수행평가 루브릭 채점 도구"
+                placeholder={parent ? "예: 아이와 매일 기분을 나누는 감정 일기 / 저녁 식탁 가족 대화 카드" : "예: 수업 중 개념 퀴즈를 내고 자동 채점·집계하는 웹 / 수행평가 루브릭 채점 도구"}
               />
             </div>
 
             <div>
               <p className="mb-2 text-sm font-bold text-slate-800">
-                {vibeExperience === "yes" ? 7 : 6}. 학생들이 생성형 AI를 사용할 때, 사고의 외주화를 막기 위해 어떤 노력을 하나요?{" "}
+                {vibeExperience === "yes" ? 7 : 6}.{" "}
+                {parent
+                  ? "자녀가 생성형 AI를 쓸 때 걱정되는 점이나, 생각을 AI에 맡기지 않도록 돕는 방법이 있다면?"
+                  : "학생들이 생성형 AI를 사용할 때, 사고의 외주화를 막기 위해 어떤 노력을 하나요?"}{" "}
                 <span className="font-normal text-slate-400">(선택)</span>
               </p>
               <Textarea
                 rows={2}
                 value={antiOutsourcing}
                 onChange={(e) => setAntiOutsourcing(e.target.value)}
-                placeholder="평소 수업에서의 생각이나 방법을 자유롭게 적어주세요 (선택)"
+                placeholder={parent ? "가정에서의 생각을 자유롭게 적어 주세요 (선택)" : "평소 수업에서의 생각이나 방법을 자유롭게 적어주세요 (선택)"}
               />
             </div>
           </div>
@@ -234,7 +249,11 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
           <Button className="mt-6 w-full" disabled={saving || !surveyComplete} onClick={submitSurvey}>
             {saving ? "저장 중..." : "다음: AI 윤리 서약"}
           </Button>
-          {!surveyComplete && <p className="mt-2 text-center text-xs text-slate-400">1번(교과)·4번(경험)·6번(아이디어)은 꼭 답해주세요.</p>}
+          {!surveyComplete && (
+            <p className="mt-2 text-center text-xs text-slate-400">
+              {parent ? "바이브 코딩 경험과 오늘 만들고 싶은 아이디어는 꼭 답해 주세요." : "1번(교과)·4번(경험)·6번(아이디어)은 꼭 답해주세요."}
+            </p>
+          )}
         </Card>
       )}
 
@@ -272,7 +291,7 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
             <LevelBadge level={student.level} />
           </div>
           <p className="mt-3 text-sm text-slate-500">{peerText(student.studentId, LEVEL_LABELS[student.level].tagline)}</p>
-          <p className="mt-4 text-sm text-slate-500">잠시 후 의뢰 게시판이 열려요. 선생님의 안내를 기다려주세요.</p>
+          <p className="mt-4 text-sm text-slate-500">잠시 후 의뢰 게시판이 열려요. {parent ? "강사의 안내를 기다려 주세요." : "선생님의 안내를 기다려주세요."}</p>
         </Card>
       )}
     </main>

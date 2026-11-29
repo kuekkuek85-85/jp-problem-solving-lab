@@ -38,10 +38,13 @@ export function CodingStage({
   project: ProjectDoc;
 }) {
   const lovable = isTrainingLab(sessionCode) && trainingTrack(sessionCode) === "lovable";
+  // ChatGPT 사이트 기능(학부모 연수): 앱 빌더처럼 편하게 구현 + 퍼블리시 → '편하게 구현 + 제출용 HTML 별도'가 기본.
+  const chatgptSite = isTrainingLab(sessionCode) && trainingTrack(sessionCode) === "chatgpt";
+  const appLike = lovable || chatgptSite;
 
   const [tab, setTab] = useState<TabKey>("agents");
   // 러버블은 앱(멀티파일) 구조라 '편하게 구현 + 제출용 HTML 별도'(app)를, 그 외는 '단일 통합 HTML'(single)을 기본값으로.
-  const [promptMode, setPromptMode] = useState<PromptMode>(lovable ? "app" : "single");
+  const [promptMode, setPromptMode] = useState<PromptMode>(appLike ? "app" : "single");
 
   // 세 파일 내용(편집 가능). 설계 데이터로부터 최초 1회 생성.
   const [agentsText, setAgentsText] = useState(() => buildAgentsMd(student));
@@ -51,7 +54,7 @@ export function CodingStage({
   // 디자인 시스템을 미리 불러온 경우에만 [디자인] 지시를 넣는다.
   const [useDesignSystem, setUseDesignSystem] = useState(false);
   const [promptText, setPromptText] = useState(() =>
-    buildCodingPrompt(project, lovable ? "app" : "single", { pace: lovable ? "stepwise" : "oneshot", useDesignSystem: false })
+    buildCodingPrompt(project, appLike ? "app" : "single", { pace: lovable ? "stepwise" : "oneshot", useDesignSystem: false })
   );
 
   const [copied, setCopied] = useState(false);
@@ -222,7 +225,12 @@ export function CodingStage({
         </div>
 
         <p className="mt-3 text-xs text-slate-500">
-          {lovable ? (
+          {chatgptSite ? (
+            <>
+              오늘은 <b>ChatGPT의 사이트(웹앱) 만들기 기능</b>에 세 파일을 올리고(또는 붙여넣고) 프롬프트를 보내보세요. 미리보기를 보며 대화로 고치고, 필요하면
+              데이터 저장(DB)을 붙인 뒤 <b>퍼블리시(공개)</b>해 링크를 받으세요.
+            </>
+          ) : lovable ? (
             <>오늘은 <b>Lovable</b> 채팅에 세 파일을 함께 올리고(또는 붙여넣고) 프롬프트를 보내보세요.</>
           ) : isTrainingLab(sessionCode) && trainingTrack(sessionCode) === "dev" ? (
             <>오늘은 <b>Codex 또는 Claude Code</b>에 <code>AGENTS.md</code>·<code>spec.md</code>를 두고 프롬프트를 보내보세요.</>
@@ -248,7 +256,7 @@ export function CodingStage({
                 에서 마음에 드는 스타일을 골라 <b>디자인 .md 파일</b>을 내려받아요.
               </li>
               <li>
-                <b>2.</b> {lovable ? "Lovable" : "쓰는 AI 도구"}에서 그 디자인 .md로 <b>디자인 시스템을 먼저 만들어요</b>. (별도 프로젝트/대화로 토큰·컴포넌트 스타일을 잡아둠)
+                <b>2.</b> {lovable ? "Lovable" : chatgptSite ? "ChatGPT" : "쓰는 AI 도구"}에서 그 디자인 .md로 <b>디자인 시스템을 먼저 만들어요</b>. (별도 프로젝트/대화로 토큰·컴포넌트 스타일을 잡아둠)
               </li>
               <li>
                 <b>3.</b> 그 다음 <b>새 프로젝트를 만들고 디자인 시스템을 불러와</b>, 앞의 <code>AGENTS.md</code>·<code>spec.md</code>와 이 프롬프트로 구현하면 전체에 같은 디자인이 적용돼요.

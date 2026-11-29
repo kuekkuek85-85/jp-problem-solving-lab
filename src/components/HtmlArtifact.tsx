@@ -1,5 +1,6 @@
 "use client";
 
+import { withPreviewShims } from "@/lib/preview-html";
 import { useState } from "react";
 
 // 학생이 업로드한 HTML 산출물을 안전하게(샌드박스 iframe) 그대로 렌더링한다.
@@ -28,7 +29,7 @@ export function HtmlArtifactViewer({
         </div>
         <iframe
           title={title || "산출물"}
-          srcDoc={html}
+          srcDoc={withPreviewShims(html)}
           className="h-full w-full flex-1 bg-white"
           sandbox="allow-scripts allow-popups allow-forms allow-modals"
         />

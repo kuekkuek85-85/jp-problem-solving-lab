@@ -44,7 +44,8 @@ export async function POST(req: Request) {
       difficulty: seed.difficulty,
       source: "official",
       status: "in_progress",
-      approvalStatus: "approved",
+      // 숨김 시드(대회 주제 등)는 '공개 대기'로 두었다가 교사가 공개한다.
+      approvalStatus: seed.hidden ? "pending" : "approved",
       proposedByStudentId: null,
       proposedByStudentName: null,
       rejectReason: null,

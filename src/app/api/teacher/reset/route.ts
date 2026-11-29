@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { checkTeacherPin } from "../../_lib/auth";
-import { LAB_ID, isTrainingLab } from "@/lib/constants";
+import { LAB_ID, isContestLab, isTrainingLab } from "@/lib/constants";
 
 // 실제 수업 시작 전 데이터 초기화.
 // 요청한 연구소(sessionCode)의 활동 데이터(참가자·프로젝트·제출물·반응·성찰·도움요청·발표상태)만 지우고,
 // 공식 의뢰와 브리핑 슬라이드는 유지한 채 세션 상태를 초기(board)로 되돌린다.
 // ⚠️ 반드시 body.sessionCode의 연구소만 대상으로 한다(다른 기수·학생용 보호).
-const ACTIVITY_COLLECTIONS = ["students", "submissions", "reactions", "reflections", "helpRequests", "meta"] as const;
+const ACTIVITY_COLLECTIONS = ["students", "submissions", "reactions", "reflections", "helpRequests", "meta", "aiUsage", "scores", "aiScores"] as const;
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   }
 
   const sessionCode: string = body.sessionCode || LAB_ID;
-  if (sessionCode !== LAB_ID && !isTrainingLab(sessionCode)) {
+  if (sessionCode !== LAB_ID && !isTrainingLab(sessionCode) && !isContestLab(sessionCode)) {
     return NextResponse.json({ ok: false, error: `알 수 없는 연구소입니다: ${sessionCode}` }, { status: 400 });
   }
 
@@ -45,13 +45,20 @@ export async function POST(req: Request) {
       if (d.data().source === "student") {
         batch.delete(d.ref);
         proposedDeleted++;
-      } else batch.update(d.ref, { activeSolverIds: [], submissionCount: 0 });
+      } else {
+        // 대회: 리허설 후 초기화하면 주제를 다시 '공개 대기'로 숨긴다(당일 공개).
+        batch.update(d.ref, {
+          activeSolverIds: [],
+          submissionCount: 0,
+          ...(isContestLab(sessionCode) ? { approvalStatus: "pending" } : {}),
+        });
+      }
     });
     await batch.commit();
     deleted.proposedRequests = proposedDeleted;
 
     // 세션 상태 초기화(슬라이드는 유지)
-    await db.doc(base).update({ currentStage: "board", lectureMode: false, currentSlideIndex: 0 });
+    await db.doc(base).update({ currentStage: "board", lectureMode: false, currentSlideIndex: 0, aiEnabled: true });
 
     // 삭제 확인: 참가자가 남아 있으면 실패로 보고
     const remaining = (await db.collection(`${base}/students`).count().get()).data().count;

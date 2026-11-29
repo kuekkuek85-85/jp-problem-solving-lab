@@ -6,7 +6,7 @@ import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { sessionPath, studentPath } from "@/lib/paths";
 import { emptyStudent } from "@/lib/factories";
-import { LAB_ID, ACTIVE_TRAINING_LAB_ID, trainingLabel } from "@/lib/constants";
+import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, CONTEST_LOGIN_DEFAULT, trainingLabel } from "@/lib/constants";
 import { saveStudentAuth, saveTeacherPin } from "@/lib/local-auth";
 import { Button, Card, Input } from "@/components/ui";
 // 교장선생님 말씀(환영) 팝업은 2회차 수업부터 숨김. 다시 켜려면 아래 <WelcomePopup />를 복원.
@@ -52,7 +52,8 @@ function idFromName(name: string): string {
 
 function StudentLogin() {
   const router = useRouter();
-  const [mode, setMode] = useState<"studentNo" | "nameOnly">("nameOnly");
+  // 대회 기간에는 '🏆 대회 참가'가 기본 탭.
+  const [mode, setMode] = useState<"studentNo" | "nameOnly" | "contest">(CONTEST_LOGIN_DEFAULT ? "contest" : "nameOnly");
   const imeEnterRef = useRef(false);
   const [name, setName] = useState("");
   const [studentNo, setStudentNo] = useState("");
@@ -72,11 +73,16 @@ function StudentLogin() {
     }
     // 이름만 입장(연수)은 학번 검증 생략. ID는 이름에서 생성하고 학번은 비움.
     // 로그인 방식으로 소속 연구소를 가른다: 학번 → 학생용(main), 이름 → 현재 진행 중인 교사 연수 기수.
-    const lab = mode === "nameOnly" ? ACTIVE_TRAINING_LAB_ID : LAB_ID;
+    // 대회 → 대회 세션(학번 1~3학년), 학번 → 학생용(main), 이름 → 현재 교사 연수 기수.
+    const lab = mode === "nameOnly" ? ACTIVE_TRAINING_LAB_ID : mode === "contest" ? CONTEST_LAB_ID : LAB_ID;
     const id = mode === "nameOnly" ? idFromName(trimmedName) : no;
     const noForDoc = mode === "nameOnly" ? "" : no;
-    if (mode === "studentNo" && (no.length !== 5 || !/^\d{5}$/.test(no))) {
+    if (mode !== "nameOnly" && (no.length !== 5 || !/^\d{5}$/.test(no))) {
       setError("학번 5자리(예: 20301)를 입력해주세요.");
+      return;
+    }
+    if (mode === "contest" && !/^[1-3](0[1-9]|1[0-9])(0[1-9]|[1-3][0-9])$/.test(no)) {
+      setError("학번을 다시 확인해 주세요. (학년 1~3 · 반 2자리 · 번호 2자리, 예: 20301)");
       return;
     }
 
@@ -87,6 +93,8 @@ function StudentLogin() {
         setError(
           mode === "nameOnly"
             ? "아직 연수가 열리지 않았어요. 진행 선생님께 확인해주세요."
+            : mode === "contest"
+            ? "아직 대회장이 열리지 않았어요. 감독 선생님 안내를 기다려 주세요."
             : "아직 연구소가 열리지 않았어요. 선생님께 확인해주세요."
         );
         setLoading(false);
@@ -97,6 +105,13 @@ function StudentLogin() {
       const studentSnap = await getDoc(studentRef);
       const now = Date.now();
       if (studentSnap.exists()) {
+        // 대회: 다른 사람이 같은 학번으로 들어오지 못하게, 이미 등록된 이름과 다르면 막는다.
+        const prevName = (studentSnap.data()?.name as string | undefined)?.trim();
+        if (mode === "contest" && prevName && prevName.replace(/\s/g, "") !== trimmedName.replace(/\s/g, "")) {
+          setError("이미 다른 이름으로 참가 중인 학번이에요. 학번을 확인하거나 감독 선생님께 알려 주세요.");
+          setLoading(false);
+          return;
+        }
         await updateDoc(studentRef, { lastActiveAt: now, name: trimmedName });
       } else {
         await setDoc(studentRef, emptyStudent({ studentId: id, name: trimmedName, studentNo: noForDoc, now }));
@@ -117,6 +132,13 @@ function StudentLogin() {
       <div className="inline-flex w-full rounded-full bg-slate-200 p-1 text-xs font-bold">
         <button
           type="button"
+          onClick={() => { setMode("contest"); setError(""); }}
+          className={`flex-1 rounded-full px-2 py-1.5 ${mode === "contest" ? "bg-white text-amber-700 shadow" : "text-slate-500"}`}
+        >
+          🏆 대회 참가
+        </button>
+        <button
+          type="button"
           onClick={() => { setMode("studentNo"); setError(""); }}
           className={`flex-1 rounded-full px-3 py-1.5 ${mode === "studentNo" ? "bg-white text-brand-deep shadow" : "text-slate-500"}`}
         >
@@ -131,7 +153,12 @@ function StudentLogin() {
         </button>
       </div>
 
-      {mode === "studentNo" && (
+      {mode === "contest" && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <b>{CONTEST_LABEL}</b> 참가자 입장이에요. 학번과 이름을 정확히 입력하세요. (다시 들어오면 이어서 진행돼요)
+        </p>
+      )}
+      {mode !== "nameOnly" && (
         <div>
           <label className="mb-1 block text-sm font-bold text-slate-800">학번 (5자리)</label>
           <Input

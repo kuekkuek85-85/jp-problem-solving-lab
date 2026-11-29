@@ -64,6 +64,7 @@ export interface SessionDoc {
   lectureMode: boolean;
   presentingSubmissionId?: string | null;
   slides: Slide[];
+  aiEnabled?: boolean; // 대회: 교사가 끄면 플랫폼 AI(바이브 코딩 스튜디오) 호출 중단(긴급 중지)
 }
 
 export type RequestDifficulty = Level;
@@ -191,6 +192,8 @@ export interface SubmissionData {
   etc?: string | null; // 간단 제출: 기타 메모
   slidesHtml: string | null;
   submittedAt: number | null;
+  sources?: string | null; // 대회: 참고 자료·출처(디지털·AI 윤리 심사)
+  reviewNote?: string | null; // 대회: AI 결과를 검토·개선한 내용 요약
 }
 
 export interface DeepDiveData {
@@ -219,6 +222,38 @@ export interface ProjectDoc {
   flowMermaid?: string; // 기획서 기반 자동 생성한 플로우 다이어그램(Mermaid flowchart 코드)
   schemaMermaid?: string; // '저장할 정보'가 있을 때 자동 생성한 데이터 스키마(Mermaid erDiagram 코드)
   tasks?: ImplTask[]; // 설계를 기반으로 AI가 쪼갠 구현 태스크(순서대로). 러버블 순환 사이클·프롬프트에 사용.
+  // 대회: 플랫폼 안 바이브 코딩 스튜디오(모든 프롬프트·응답은 하위 컬렉션 vibeLog 에 저장)
+  vibeCurrentId?: string | null; // 지금 고른(되돌린) 버전 id
+  vibeCurrentHtml?: string | null; // 그 버전의 HTML(제출 화면 기본값)
+  vibeCount?: number; // 스튜디오 요청 횟수
+}
+
+// 대회 바이브 코딩 스튜디오의 한 번의 요청(프롬프트 → AI 응답 → 학생 검토)
+export interface VibeLogDoc {
+  id: string;
+  n: number; // 몇 번째 요청인지(1부터)
+  prompt: string;
+  explanation: string;
+  html: string;
+  baseVersionId: string | null; // 어떤 버전을 바탕으로 고쳤는지
+  provider: string;
+  model: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  createdAt: number;
+  review?: string; // 학생이 적은 '확인한 것·고친 이유'(AI 협업 과정 심사 근거)
+  reviewedAt?: number | null;
+}
+
+// 대회 심사: 심사위원 1명이 작품 1개에 매긴 점수
+export interface ContestScoreDoc {
+  projectId: string;
+  studentId: string;
+  judge: string;
+  levels: Record<string, "high" | "mid" | "low">; // 기준 id -> 상/중/하
+  total: number;
+  comment: string;
+  updatedAt: number;
 }
 
 // AI가 설계도를 분석해 쪼갠 '구현 태스크' 하나. 순서대로 구현 → 1차 자가점검 → 2차 인간 점검 사이클에 사용.
@@ -244,6 +279,9 @@ export interface SubmissionSummaryDoc {
   usage?: string | null;
   etc?: string | null;
   acceptanceCriteria?: string | null; // 설계 단계에서 정한 수용 기준(동료·강사 2차 검토용)
+  sources?: string | null; // 대회: 참고 자료·출처
+  reviewNote?: string | null; // 대회: 검토·개선 요약
+  vibeCount?: number | null; // 대회: 스튜디오 요청 횟수
   slidesHtml: string | null;
   badges: Badge[];
   submittedAt: number;

@@ -29,6 +29,45 @@ export const ACTIVE_TRAINING_LAB_ID = "training5"; // 5기(11/23, 서울시교�
 const TRAINING_LAB_IDS = new Set(TRAINING_COHORTS.map((c) => c.id));
 export const isTrainingLab = (sessionCode: string) => TRAINING_LAB_IDS.has(sessionCode);
 
+// ── 교내 대회(2026 인공지능 프로그래밍 대회, 11/30) ─────────────────────
+// 학생용(main)·교사 연수와 완전히 분리된 sessions/{CONTEST_LAB_ID}. 학번(1~3학년)+이름으로 입장.
+// AI는 외부 도구 대신 플랫폼 안 '바이브 코딩 스튜디오'(OpenAI → 실패 시 Gemini)를 쓰고 모든 프롬프트가 저장된다.
+export const CONTEST_LAB_ID = "contest2026";
+export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
+// true인 동안 로그인 화면 기본 탭이 '🏆 대회 참가'가 된다(대회 후 false로).
+export const CONTEST_LOGIN_DEFAULT = true;
+export const isContestLab = (sessionCode: string) => sessionCode === CONTEST_LAB_ID;
+// 대회 1인당 스튜디오 요청 상한·세션 총량(비용 보호). 환경변수로 덮어쓸 수 있다(서버).
+export const CONTEST_AI_PER_STUDENT = 40;
+export const CONTEST_AI_PER_SESSION = 4000;
+
+// 화면 표기용 연구소 이름(학생용이면 빈 값)
+export function labLabel(sessionCode: string): string {
+  if (isContestLab(sessionCode)) return CONTEST_LABEL;
+  if (isTrainingLab(sessionCode)) return trainingLabel(sessionCode);
+  return "";
+}
+
+// 대회 심사 기준(실시계획 3-나). 상/중/하 점수.
+export interface RubricItem {
+  id: string;
+  label: string;
+  desc: string;
+  scores: { high: number; mid: number; low: number };
+}
+export const CONTEST_RUBRIC: RubricItem[] = [
+  { id: "problem", label: "문제 정의", desc: "주제와 관련된 사용자와 불편함을 구체적으로 분석하여 해결할 문제를 명확히 정의하였는가", scores: { high: 20, mid: 18, low: 16 } },
+  { id: "design", label: "기획 및 설계", desc: "해결 아이디어가 창의적이며, 기능과 화면 구성을 구체적으로 설계하였는가", scores: { high: 20, mid: 18, low: 16 } },
+  { id: "aiCollab", label: "AI 협업 과정", desc: "단계적으로 프롬프트를 작성하고, AI 결과물을 검토·수정하며 자신의 판단을 반영하였는가", scores: { high: 30, mid: 25, low: 20 } },
+  { id: "userCentered", label: "사용자 중심 구현", desc: "다양한 사용자가 쉽고 편리하게 이용할 수 있도록 구현하였으며 핵심 기능이 작동하는가", scores: { high: 20, mid: 18, low: 16 } },
+  { id: "ethics", label: "디지털·AI 윤리", desc: "참고 자료 및 출처, 과정 기록들을 충실하고 정확하게 작성하였는가", scores: { high: 10, mid: 6, low: 2 } },
+];
+export const CONTEST_JUDGES: { id: string; name: string; role: string }[] = [
+  { id: "lsy", name: "이승엽", role: "기술 심사" },
+  { id: "yhj", name: "양헌준", role: "기술 심사" },
+  { id: "lby", name: "이병용", role: "내용 심사" },
+];
+
 export function trainingCohort(sessionCode: string): TrainingCohort | null {
   return TRAINING_COHORTS.find((c) => c.id === sessionCode) ?? null;
 }
@@ -628,14 +667,67 @@ export const SEED_SLIDES_TRAINING_5: string[] = [
 - 중요한 건 문제를 발견·정의·계획해 내놓는 **프로덕트 엔지니어 역량**`,
 ];
 
-// lab(학생용/연수용)에 맞는 시드 선택 — 기수 전용 시드가 있으면 우선.
-const COHORT_SEED_REQUESTS: Record<string, typeof SEED_REQUESTS_TRAINING> = {
+// ── 교내 대회 시드 ────────────────────────────────────────────
+// 주제는 '당일 공개'이므로 숨김(공개 대기)으로 만들고, 교사가 15:00에 「📢 주제 공개」를 누르면 게시판에 나타난다.
+export interface SeedRequest { title: string; summary: string; difficulty: Level; directSubmit?: boolean; hidden?: boolean }
+export const SEED_REQUESTS_CONTEST: SeedRequest[] = [
+  {
+    title: "🏆 배리어 프리 — 모두가 함께 쓰는 세상",
+    summary: `대회 주제: 배리어 프리(Barrier Free)
+장애·나이·언어·상황 때문에 생기는 '벽(barrier)'을 찾아, 누구나 쉽고 편리하게 쓸 수 있는 웹앱으로 해결하세요.
+예) 시각·청각·지체·발달장애, 어르신, 다문화 친구, 다친 친구, 처음 온 방문객 …
+규칙: 오픈북 · 플랫폼 AI 스튜디오만 사용 · 참고 자료는 출처 명시 · AI 결과는 검토·수정해서 사용`,
+    difficulty: "growing",
+    hidden: true,
+  },
+];
+
+export const SEED_SLIDES_CONTEST: string[] = [
+  `# 🏆 2026 인공지능 프로그래밍 대회
+- 일시: 11. 30.(월) 15:00~17:00 · 장소: 미래관 2층 이룸
+- 주어진 주제의 문제를 **문제 정의 → 기획·설계 → 바이브 코딩 구현 → 검토·개선** 으로 해결해요.
+- 모든 과정(프롬프트 포함)이 자동으로 기록·제출돼요.`,
+
+  `# 📖 대회 규칙 (오픈북)
+- 생성형 AI는 **플랫폼 안 「바이브 코딩 스튜디오」만** 사용해요. (외부 AI 사용 금지)
+- 인터넷 검색은 가능 — 참고한 자료는 **반드시 출처**를 적어요.
+- AI 결과를 그대로 쓰지 말고, **확인하고 고친 이유**를 남겨요. (Human in the loop)
+- 이름·전화번호 같은 **개인정보는 AI에 넣지 않아요.**`,
+
+  `# 🧭 진행 순서 (100분)
+1. 🔎 **문제 정의** — 누가 · 언제 · 무엇 때문에 불편한가
+2. 📐 **기획·설계** — 핵심 기능 · 화면 · 수용 기준(성공 기준)
+3. 🔥 **AI 검토** — AI 질문에 답하며 설계도 다듬기
+4. ⚡ **바이브 코딩 스튜디오** — 단계적으로 요청 → 미리보기 → 검토 메모
+5. ✅ **검토·개선 → 제출** — 출처와 개선 내용까지 적고 제출`,
+
+  `# ⚡ 바이브 코딩 스튜디오 사용법
+- 한 번에 다 만들지 말고 **작게, 단계적으로** 요청해요.
+- AI가 고친 화면을 **오른쪽 미리보기**에서 직접 눌러 확인해요.
+- 각 요청 아래 **「내가 확인한 것·고친 이유」** 를 적어요 → 심사 30점(AI 협업 과정)
+- 마음에 안 들면 이전 버전으로 **되돌리기** 할 수 있어요.`,
+
+  `# 📊 심사 기준 (100점)
+- 문제 정의 20 · 기획 및 설계 20 · **AI 협업 과정 30** · 사용자 중심 구현 20 · 디지털·AI 윤리 10
+- 구현 기술의 난이도(API·DB 등)는 심사하지 않아요.
+- **문제 해결 과정과 AI 결과에 대한 비판적 검토**를 중심으로 심사해요.`,
+
+  `# 📢 오늘의 주제: 배리어 프리
+- 장애·나이·언어·상황 때문에 생기는 **'벽'** 을 찾아보세요.
+- 누구를 위한 앱인가요? 그 사람은 지금 무엇이 불편한가요?
+- **누구나 쉽고 편리하게** 쓸 수 있는 웹앱으로 해결해요.`,
+];
+
+// lab(학생용/연수용/대회)에 맞는 시드 선택 — 기수·대회 전용 시드가 있으면 우선.
+const COHORT_SEED_REQUESTS: Record<string, SeedRequest[]> = {
   training5: SEED_REQUESTS_TRAINING_5,
+  [CONTEST_LAB_ID]: SEED_REQUESTS_CONTEST,
 };
 const COHORT_SEED_SLIDES: Record<string, string[]> = {
   training5: SEED_SLIDES_TRAINING_5,
+  [CONTEST_LAB_ID]: SEED_SLIDES_CONTEST,
 };
-export function seedRequestsForLab(sessionCode: string) {
+export function seedRequestsForLab(sessionCode: string): SeedRequest[] {
   if (COHORT_SEED_REQUESTS[sessionCode]) return COHORT_SEED_REQUESTS[sessionCode];
   return isTrainingLab(sessionCode) ? SEED_REQUESTS_TRAINING : SEED_REQUESTS;
 }

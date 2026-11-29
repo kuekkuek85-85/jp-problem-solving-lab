@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateText } from "@/lib/gemini";
+import { generateText, providerForLab } from "@/lib/gemini";
 
 const SYSTEM_PROMPT = `너는 중학생·선생님의 발표 슬라이드를 만들어주는 디자이너야.
 설계도와 완성 소개를 바탕으로 4장짜리 발표 슬라이드를 HTML로 만들어.
-1장: 제목 슬라이드 — 산출물 제목을 가장 크게, 그 아래 한 줄 소개, 맨 아래 '발표자: {이름}'을 표시(이름은 입력에서 받은 그대로). 표지답게 가운데 정렬로 시원하게.
+1장: 제목 슬라이드 — 산출물 제목을 가장 크게, 그 아래 한 줄 소개, 맨 아래 '발표자: __PRESENTER__'를 표시(__PRESENTER__ 글자는 바꾸지 말고 그대로 써). 표지답게 가운데 정렬로 시원하게.
 2장: 문제, 3장: 해결 방법, 4장: 시연 링크 안내. 각 장에는 실제 내용을 채워(빈 항목 금지).
 
 크기 규칙(매우 중요):
@@ -38,14 +38,18 @@ export async function POST(req: Request) {
     const presenterName = (studentSnap.data()?.name as string | undefined)?.trim() || "발표자";
     const slideTitle = (submission.oneLiner as string)?.trim() || project.requestTitle;
     const userPrompt = `산출물 제목(표지용): ${slideTitle}
-발표자 이름: ${presenterName}
 의뢰 제목: ${project.requestTitle}
 문제 상황: ${prd.problem ?? ""}
 한 줄 소개: ${prd.oneLiner ?? ""}
 완성 소개: ${submission.oneLiner ?? ""}
 시연 링크: ${submission.url ?? ""}`;
 
-    const slidesHtml = await generateText(SYSTEM_PROMPT, userPrompt);
+    // 실명은 AI에 보내지 않고, 응답의 자리표시자에 서버에서 채운다(개인정보 보호).
+    const raw = await generateText(SYSTEM_PROMPT, userPrompt, { provider: providerForLab(sessionCode) });
+    const safeName = presenterName.replace(/[<>&"]/g, "");
+    const slidesHtml = raw.includes("__PRESENTER__")
+      ? raw.split("__PRESENTER__").join(safeName)
+      : raw;
     await projectRef.update({ "submission.slidesHtml": slidesHtml });
 
     return NextResponse.json({ ok: true, slidesHtml });

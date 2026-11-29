@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripMarkdown } from "@/lib/plain-text";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateText } from "@/lib/gemini";
+import { generateText, providerForLab } from "@/lib/gemini";
 import { PRD_FIELDS } from "@/lib/constants";
 
 const SYSTEM_PROMPT = `너는 중학생의 웹사이트 설계도 작성을 돕는 다정한 코치야.
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
 현재 힌트가 필요한 항목: ${field.label}
 학생이 지금까지 이 항목에 쓴 내용: ${prd[fieldId] ? JSON.stringify(prd[fieldId]) : "(아직 없음)"}`;
 
-    const hint = stripMarkdown(await generateText(SYSTEM_PROMPT + "\n마크다운 기호(**, `, #)는 쓰지 말고 일반 문장으로만 답해.", userPrompt));
+    const hint = stripMarkdown(await generateText(SYSTEM_PROMPT + "\n마크다운 기호(**, `, #)는 쓰지 말고 일반 문장으로만 답해.", userPrompt, { provider: providerForLab(sessionCode) }));
 
     await projectRef.update({ [`prdHints.${fieldId}`]: callCount + 1 });
 

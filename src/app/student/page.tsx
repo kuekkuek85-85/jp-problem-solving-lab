@@ -6,7 +6,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath, studentPath } from "@/lib/paths";
 import { loadStudentAuth } from "@/lib/local-auth";
-import { LAB_ID, isTrainingLab, trainingLabel } from "@/lib/constants";
+import { LAB_ID, isContestLab, isTrainingLab, labLabel } from "@/lib/constants";
 import { useHelpRequests, useMyProjects, usePresentation, useProject, useRequests, useSession, useStudent, useStudents, useSubmissions } from "@/lib/hooks";
 import type { ProjectStep, Stage } from "@/lib/types";
 import { Spinner } from "@/components/ui";
@@ -21,6 +21,7 @@ import { AnalyzeStage } from "@/components/student/AnalyzeStage";
 import { PrdStage } from "@/components/student/PrdStage";
 import { GrillmeStage } from "@/components/student/GrillmeStage";
 import { CodingStage } from "@/components/student/CodingStage";
+import { VibeStudio } from "@/components/student/VibeStudio";
 import { SubmitStage } from "@/components/student/SubmitStage";
 import { SimpleSubmitStage } from "@/components/student/SimpleSubmitStage";
 import { EditSolution } from "@/components/student/EditSolution";
@@ -84,7 +85,7 @@ export default function StudentPage() {
 
   const solverNameLookup = Object.fromEntries(students.map((s) => [s.studentId, s.name]));
   const myOpenHelp = helpRequests.find((h) => h.requesterId === studentId && h.status !== "resolved");
-  const cohortLabel = isTrainingLab(sessionCode) ? trainingLabel(sessionCode) : undefined;
+  const cohortLabel = labLabel(sessionCode) || undefined;
 
   // 언제든 의뢰 목록으로 돌아가기 — 진행 중이던 의뢰는 "내 해결안 > 진행 중"에서 이어서 할 수 있다.
   async function goToBoard() {
@@ -213,7 +214,12 @@ export default function StudentPage() {
       {stage === "analyze" && <AnalyzeStage sessionCode={sessionCode} student={student} project={project} />}
       {stage === "prd" && <PrdStage sessionCode={sessionCode} student={student} project={project} />}
       {stage === "grillme" && <GrillmeStage sessionCode={sessionCode} student={student} project={project} />}
-      {stage === "coding" && <CodingStage sessionCode={sessionCode} student={student} project={project} />}
+      {stage === "coding" &&
+        (isContestLab(sessionCode) ? (
+          <VibeStudio key={project.id} sessionCode={sessionCode} student={student} project={project} />
+        ) : (
+          <CodingStage sessionCode={sessionCode} student={student} project={project} />
+        ))}
       {stage === "submit" && <SubmitStage sessionCode={sessionCode} student={student} project={project} />}
 
       {LOOP_STAGES.includes(stage) && (

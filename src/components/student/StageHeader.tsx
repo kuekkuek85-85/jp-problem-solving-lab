@@ -1,5 +1,6 @@
 "use client";
 
+import { isTrainingLab } from "@/lib/constants";
 import { LEVEL_LABELS, STAGE_LABELS, type Stage, type StudentDoc } from "@/lib/types";
 import { peerText } from "@/lib/constants";
 import { LevelBadge } from "@/components/ui";
@@ -52,7 +53,7 @@ export function StageHeader({
             <span className="text-xs text-slate-400">{peerText(student.studentId, LEVEL_LABELS[student.level].tagline)}</span>
           </div>
           {requestTitle && <div className="text-xs text-slate-500 mt-0.5">맡은 의뢰: {requestTitle}</div>}
-          {cohortLabel && sessionCode && <ValuesChip sessionCode={sessionCode} student={student} />}
+          {cohortLabel && sessionCode && isTrainingLab(sessionCode) && <ValuesChip sessionCode={sessionCode} student={student} />}
         </div>
         <div className="text-right">
           <div className="text-sm font-bold text-brand-deep">{STAGE_LABELS[stage]}</div>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateJson } from "@/lib/gemini";
+import { generateJson, providerForLab } from "@/lib/gemini";
 import type { GrillmeQuestion, Level, PrdData } from "@/lib/types";
 
 const SYSTEM_PROMPT = `너는 중학생 웹사이트 설계도를 검토하는 친절하지만 날카로운 코치야.
@@ -61,7 +61,8 @@ export async function POST(req: Request) {
   try {
     const result = await generateJson<{ questions: GrillmeQuestion[] }>(
       SYSTEM_PROMPT,
-      buildUserPrompt(project.prd as PrdData, student.level as Level)
+      buildUserPrompt(project.prd as PrdData, student.level as Level),
+      { provider: providerForLab(sessionCode) }
     );
 
     const questions = (result.questions ?? []).slice(0, 4);

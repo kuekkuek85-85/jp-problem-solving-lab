@@ -29,7 +29,9 @@ export function RequestManager({
 }) {
   const [showForm, setShowForm] = useState(false);
   const [detailReq, setDetailReq] = useState<RequestDoc | null>(null);
-  const pending = requests.filter((r) => r.approvalStatus === "pending");
+  // 공개 대기 중인 공식 의뢰(대회 주제 등)는 '학생 제보' 목록에서 빼고 따로 공개 버튼을 둔다.
+  const pending = requests.filter((r) => r.approvalStatus === "pending" && r.source === "student");
+  const hiddenOfficial = requests.filter((r) => r.approvalStatus === "pending" && r.source === "official");
   const approved = requests.filter((r) => r.approvalStatus === "approved");
 
   async function call(body: Record<string, unknown>) {
@@ -42,6 +44,26 @@ export function RequestManager({
 
   return (
     <div className="space-y-6">
+      {hiddenOfficial.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-sm font-black text-violet-700">🔒 공개 대기 중인 주제 ({hiddenOfficial.length})</h3>
+          <div className="space-y-2">
+            {hiddenOfficial.map((r) => (
+              <Card key={r.id} className="border-violet-200 bg-violet-50">
+                <p className="font-bold">{r.title}</p>
+                <p className="whitespace-pre-line text-sm text-slate-600">{r.summary}</p>
+                <Button
+                  className="mt-2 !px-3 !py-1.5 text-xs"
+                  onClick={() => confirm("주제를 공개할까요? 참가자 의뢰 게시판에 바로 나타나요.") && call({ action: "approve", requestId: r.id })}
+                >
+                  📢 주제 공개
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       {pending.length > 0 && (
         <div>
           <h3 className="mb-2 text-sm font-black text-amber-700">승인 대기 중인 학생 제보 ({pending.length})</h3>

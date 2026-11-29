@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateText } from "@/lib/gemini";
+import { generateText, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, PrdData } from "@/lib/types";
 
 // '저장할 정보'를 보고 데이터베이스 스키마(테이블/관계)를 Mermaid erDiagram으로 그린다.
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     }
 
     const prompt = buildUserPrompt(project.analyze, project.prd, project.requestTitle, feedback);
-    const raw = await generateText(SYSTEM_PROMPT, prompt);
+    const raw = await generateText(SYSTEM_PROMPT, prompt, { provider: providerForLab(sessionCode) });
     const mermaid = extractMermaid(raw);
     if (!/^erDiagram/i.test(mermaid)) {
       return NextResponse.json({ ok: false, error: "스키마 생성에 실패했어요. 다시 시도해주세요." }, { status: 502 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripMarkdown } from "@/lib/plain-text";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateJson, generateText } from "@/lib/gemini";
+import { generateJson, generateText, providerForLab } from "@/lib/gemini";
 import { checkTeacherPin } from "../../_lib/auth";
 import { LAB_ID, isTrainingLab } from "@/lib/constants";
 import type { HelpRequestDoc, ProjectDoc, ReflectionDoc, StudentDoc } from "@/lib/types";
@@ -225,13 +225,13 @@ export async function POST(req: Request) {
   let draft = "";
   let basis: string[] = [];
   try {
-    const result = await generateJson<{ draft: string; basis: string[] }>(SYS + OUT_JSON, userPrompt);
+    const result = await generateJson<{ draft: string; basis: string[] }>(SYS + OUT_JSON, userPrompt, { provider: providerForLab(sessionCode) });
     draft = (result.draft ?? "").trim();
     basis = Array.isArray(result.basis) ? result.basis : [];
   } catch (e1) {
     console.error("[record-draft] JSON gen failed, falling back to text:", e1);
     try {
-      draft = (await generateText(SYS + OUT_TEXT, userPrompt)).trim();
+      draft = (await generateText(SYS + OUT_TEXT, userPrompt, { provider: providerForLab(sessionCode) })).trim();
     } catch (e2) {
       console.error("[record-draft] text gen failed:", e2);
       return NextResponse.json({ ok: false, error: "AI 초안 생성 실패: " + reason(e2) }, { status: 500 });

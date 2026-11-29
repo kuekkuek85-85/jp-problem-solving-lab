@@ -70,6 +70,9 @@ service cloud.firestore {
         allow write: if isSignedIn();
       }
 
+      // 대회: projects/*/vibeLog(스튜디오 기록), scores(심사 점수), aiScores(AI 1차 채점), aiUsage(AI 사용량)는
+      // 여기에 규칙이 없으므로 클라이언트 접근이 막힌다 — 서버(Admin) 라우트 전용(점수 위·변조 방지, 의도된 동작).
+
       // 성찰 후기 — 본인만 작성, 교사는 서버(Admin)로 전체 열람.
       match /reflections/{studentId} {
         allow read: if isSignedIn();

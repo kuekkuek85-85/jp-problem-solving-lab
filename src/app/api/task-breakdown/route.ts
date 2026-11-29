@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateJson } from "@/lib/gemini";
+import { generateJson, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, ImplTask, PrdData } from "@/lib/types";
 
 // 설계도를 분석해 '구현 태스크'로 쪼갠다. 한 번에 다 만들지 않고, 순서대로 하나씩 구현하도록.
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     }
 
     const prompt = buildUserPrompt(project.analyze, project.prd, project.requestTitle, feedback);
-    const result = await generateJson<{ tasks?: unknown }>(SYSTEM_PROMPT, prompt);
+    const result = await generateJson<{ tasks?: unknown }>(SYSTEM_PROMPT, prompt, { provider: providerForLab(sessionCode) });
     const tasks = normalize(result?.tasks);
     if (tasks.length === 0) {
       return NextResponse.json({ ok: false, error: "태스크 분해에 실패했어요. 다시 시도해주세요." }, { status: 502 });

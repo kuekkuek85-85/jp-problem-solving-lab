@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadTeacherPin, saveTeacherPin } from "@/lib/local-auth";
-import { LAB_ID, ACTIVE_TRAINING_LAB_ID, TRAINING_COHORTS, trainingLabel } from "@/lib/constants";
+import { LAB_ID, ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, CONTEST_LABEL, TRAINING_COHORTS, trainingLabel } from "@/lib/constants";
 import { useHelpRequests, usePresentation, useRequests, useSession, useStudents, useSubmissions, useReflections } from "@/lib/hooks";
 import { Button, Card, Input, Spinner } from "@/components/ui";
 import { StageControlBar } from "@/components/teacher/StageControlBar";
@@ -15,20 +15,23 @@ import { PresentationControl } from "@/components/teacher/PresentationControl";
 import { PromptGuide } from "@/components/teacher/PromptGuide";
 import { OfficeView } from "@/components/teacher/OfficeView";
 import { AwardsPanel } from "@/components/teacher/AwardsPanel";
+import { ContestControl, JudgingPanel } from "@/components/teacher/ContestPanels";
 
-type Tab = "roster" | "requests" | "help" | "slides" | "present" | "reflections" | "prompt" | "awards";
+type Tab = "roster" | "requests" | "help" | "slides" | "present" | "reflections" | "prompt" | "awards" | "judging";
+type Mode = "student" | "training" | "contest";
 
 export default function TeacherPage() {
   const [pin, setPin] = useState<string | null>(() => loadTeacherPin());
   // 마지막으로 보던 모드(학생용/교사 연수용)를 기억해 새로고침해도 유지한다.
-  const [mode, setModeState] = useState<"student" | "training">(() => {
+  const [mode, setModeState] = useState<Mode>(() => {
     try {
-      return localStorage.getItem("jp-teacher-mode") === "training" ? "training" : "student";
+      const v = localStorage.getItem("jp-teacher-mode");
+      return v === "training" || v === "contest" ? v : "student";
     } catch {
       return "student";
     }
   });
-  const setMode = (m: "student" | "training") => {
+  const setMode = (m: Mode) => {
     setModeState(m);
     try {
       localStorage.setItem("jp-teacher-mode", m);
@@ -40,7 +43,7 @@ export default function TeacherPage() {
     return <PinGate onAuthed={setPin} />;
   }
 
-  const sessionCode = mode === "training" ? cohortId : LAB_ID;
+  const sessionCode = mode === "training" ? cohortId : mode === "contest" ? CONTEST_LAB_ID : LAB_ID;
   return (
     <Dashboard
       key={sessionCode}
@@ -108,8 +111,8 @@ function Dashboard({
 }: {
   sessionCode: string;
   pin: string;
-  mode: "student" | "training";
-  setMode: (m: "student" | "training") => void;
+  mode: Mode;
+  setMode: (m: Mode) => void;
   cohortId: string;
   setCohortId: (id: string) => void;
 }) {
@@ -140,7 +143,7 @@ function Dashboard({
     });
   }
 
-  const modeLabel = mode === "training" ? trainingLabel(sessionCode) : "학생용";
+  const modeLabel = mode === "training" ? trainingLabel(sessionCode) : mode === "contest" ? CONTEST_LABEL : "학생용";
   async function resetData() {
     if (!confirm(`[${modeLabel}] 참가자 데이터(참가자·설계도·제출물·발표·성찰·도움요청)를 모두 삭제할까요?\n\n공식 의뢰와 브리핑 슬라이드는 그대로 유지돼요. 다른 기수·학생용 데이터는 영향받지 않아요.`)) return;
     if (!confirm("정말 초기화할까요? 마지막 확인이에요.")) return;
@@ -188,6 +191,12 @@ function Dashboard({
           >
             🧑‍🏫 교사 연수용
           </button>
+          <button
+            onClick={() => setMode("contest")}
+            className={`rounded-full px-4 py-1.5 ${mode === "contest" ? "bg-white text-amber-700 shadow" : "text-slate-500"}`}
+          >
+            🏆 대회
+          </button>
         </div>
         {mode === "training" && (
           <div className="inline-flex rounded-full bg-amber-100 p-1 text-xs font-bold">
@@ -203,7 +212,7 @@ function Dashboard({
           </div>
         )}
         <span className="text-xs text-slate-400">
-          {mode === "training" ? `${trainingLabel(sessionCode)} · 이름 입장 데이터` : "학생 데이터(학번 입장)"} — 서로 분리돼요
+          {mode === "training" ? `${trainingLabel(sessionCode)} · 이름 입장 데이터` : mode === "contest" ? `${CONTEST_LABEL} · 대회 참가 데이터` : "학생 데이터(학번 입장)"} — 서로 분리돼요
         </span>
       </div>
 
@@ -211,11 +220,13 @@ function Dashboard({
 
       <div className="mx-auto max-w-6xl px-4 py-4">
         <div className="mb-4 flex items-center justify-between">
-          <div className="text-sm text-slate-500">{mode === "training" ? "참가자" : "연구원"} {students.length}명</div>
-          <a href={mode === "training" ? `/gallery?lab=${sessionCode}` : "/gallery"} target="_blank" className="text-xs font-bold text-brand underline">
+          <div className="text-sm text-slate-500">{mode === "student" ? "연구원" : "참가자"} {students.length}명</div>
+          <a href={mode !== "student" ? `/gallery?lab=${sessionCode}` : "/gallery"} target="_blank" className="text-xs font-bold text-brand underline">
             참관자용 해결 보고회 링크 →
           </a>
         </div>
+
+        {mode === "contest" && <ContestControl sessionCode={sessionCode} pin={pin} session={session} requests={requests} />}
 
         <div className="mb-4 flex flex-wrap gap-2 text-sm font-bold">
           <TabButton active={tab === "roster"} onClick={() => setTab("roster")}>
@@ -246,6 +257,11 @@ function Dashboard({
               🎁 시상
             </TabButton>
           )}
+          {mode === "contest" && (
+            <TabButton active={tab === "judging"} onClick={() => setTab("judging")}>
+              🏅 심사 ({submissions.length})
+            </TabButton>
+          )}
         </div>
 
         {tab === "roster" && (
@@ -267,7 +283,7 @@ function Dashboard({
               </div>
               {rosterView === "office" && (
                 <a
-                  href={mode === "training" ? `/office?lab=${sessionCode}` : "/office"}
+                  href={mode !== "student" ? `/office?lab=${sessionCode}` : "/office"}
                   target="_blank"
                   className="text-xs font-bold text-brand underline"
                 >
@@ -289,6 +305,7 @@ function Dashboard({
         {tab === "reflections" && <ReflectionsPanel sessionCode={sessionCode} reflections={reflections} students={students} />}
         {tab === "prompt" && <PromptGuide />}
         {tab === "awards" && <AwardsPanel students={students} submissions={submissions} reflections={reflections} />}
+        {tab === "judging" && <JudgingPanel sessionCode={sessionCode} pin={pin} submissions={submissions} students={students} />}
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { Button, Card, Input, Textarea } from "@/components/ui";
 import { HtmlArtifactButton } from "@/components/HtmlArtifact";
 import { AcceptanceChecklist } from "./AcceptanceChecklist";
 import { MAX_INLINE_HTML_BYTES, MAX_UPLOAD_BYTES, isHtmlFile, uploadSubmissionFile } from "@/lib/upload";
-import { isTrainingLab, trainingTrack } from "@/lib/constants";
+import { isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
 import { StampCelebration } from "./StampCelebration";
 
 export function SubmitStage({
@@ -27,7 +27,10 @@ export function SubmitStage({
 }) {
   const [mode, setMode] = useState<"url" | "file">(project.submission.html || project.submission.htmlFileName ? "file" : "url");
   const [url, setUrl] = useState(project.submission.url ?? "");
-  const [html, setHtml] = useState(project.submission.html ?? "");
+  // 대회: 스튜디오에서 마지막으로 고른 버전의 HTML을 기본값으로 쓴다.
+  const [html, setHtml] = useState(project.submission.html ?? project.vibeCurrentHtml ?? "");
+  const [sources, setSources] = useState(project.submission.sources ?? "");
+  const [reviewNote, setReviewNote] = useState(project.submission.reviewNote ?? "");
   const [fileUrl, setFileUrl] = useState(project.submission.html ? "" : project.submission.url ?? "");
   const [fileName, setFileName] = useState(project.submission.htmlFileName ?? "");
   const [fileError, setFileError] = useState("");
@@ -41,10 +44,16 @@ export function SubmitStage({
   // 교사 연수용은 토글 없이 '링크 + HTML'을 받는다(HTML은 파일 또는 코드 붙여넣기).
   // Lovable 트랙은 게시 링크가 산출물이라 HTML은 선택. 그 외 연수는 링크+HTML 둘 다 필수.
   const training = isTrainingLab(sessionCode);
+  // 대회: 산출물 HTML(스튜디오) + 출처 + 검토·개선 요약 필수, 링크는 선택.
+  const contest = isContestLab(sessionCode);
+  // 링크+HTML을 함께 저장하는 방식(연수·대회). 학생 수업은 링크/파일 중 하나.
+  const both = training || contest;
   const lovable = training && trainingTrack(sessionCode) === "lovable";
   const htmlRequired = training; // 발표자료 퀄리티를 위해 모든 연수 트랙에서 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
-  const complete = training
+  const complete = contest
+    ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
+    : training
     ? !!url.trim() && (htmlRequired ? !!html.trim() : true) && !!oneLiner.trim() && !uploading
     : artifactReady && !!oneLiner.trim() && !uploading;
 
@@ -101,9 +110,9 @@ export function SubmitStage({
     setSaving(true);
     try {
       const now = Date.now();
-      const submittedHtml = training ? (html || null) : mode === "file" && html ? html : null;
-      const submittedUrl = training ? url.trim() : mode === "url" ? url.trim() : submittedHtml ? "" : fileUrl.trim();
-      const submittedFileName = training ? fileName || null : mode === "file" ? fileName || null : null;
+      const submittedHtml = both ? (html || null) : mode === "file" && html ? html : null;
+      const submittedUrl = both ? url.trim() : mode === "url" ? url.trim() : submittedHtml ? "" : fileUrl.trim();
+      const submittedFileName = both ? fileName || null : mode === "file" ? fileName || null : null;
       await updateDoc(doc(db, projectPath(sessionCode, student.studentId, project.id)), {
         submission: {
           url: submittedUrl,
@@ -114,11 +123,12 @@ export function SubmitStage({
           etc: project.submission.etc ?? null,
           slidesHtml: project.submission.slidesHtml ?? null,
           submittedAt: now,
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim() } : {}),
         },
       });
       await setDoc(
         doc(db, submissionPath(sessionCode, project.id)),
-        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now },
+        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0 } : {}) },
         { merge: true }
       );
       onDone?.();
@@ -136,9 +146,9 @@ export function SubmitStage({
     try {
       const now = Date.now();
       // 교사 연수: 링크 + HTML 둘 다 저장. 학생: 토글(url 또는 파일) 중 하나.
-      const submittedHtml = training ? (html || null) : mode === "file" && html ? html : null;
-      const submittedUrl = training ? url.trim() : mode === "url" ? url.trim() : submittedHtml ? "" : fileUrl.trim();
-      const submittedFileName = training ? fileName || null : mode === "file" ? fileName || null : null;
+      const submittedHtml = both ? (html || null) : mode === "file" && html ? html : null;
+      const submittedUrl = both ? url.trim() : mode === "url" ? url.trim() : submittedHtml ? "" : fileUrl.trim();
+      const submittedFileName = both ? fileName || null : mode === "file" ? fileName || null : null;
       const priorSlidesHtml: string | null = project.submission.slidesHtml ?? null;
 
       // 1) 프로젝트 문서를 제출 완료 상태로 저장.
@@ -150,6 +160,7 @@ export function SubmitStage({
           oneLiner,
           slidesHtml: priorSlidesHtml,
           submittedAt: now,
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim() } : {}),
         },
         currentStep: "done",
         completedAt: now,
@@ -171,6 +182,7 @@ export function SubmitStage({
         html: submittedHtml,
         htmlFileName: submittedFileName,
         acceptanceCriteria: project.prd.acceptanceCriteria ?? null,
+        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0 } : {}),
         slidesHtml: priorSlidesHtml,
         badges: student.badges,
         submittedAt: now,
@@ -269,7 +281,9 @@ export function SubmitStage({
       <Card>
         <h2 className="mb-1 text-lg font-black">해결안 제출 · 배포</h2>
         <p className="mb-5 text-sm text-slate-500">
-          {training
+          {contest
+            ? "스튜디오에서 만든 최종 화면(HTML)과 함께, AI 결과를 어떻게 검토·개선했는지와 참고 자료 출처를 적어 제출해요."
+            : training
             ? lovable
               ? "Lovable 게시(배포) 링크와 발표용 HTML을 모두 제출해주세요. (둘 다 필수)"
               : "산출물 링크와 HTML(파일 업로드 또는 코드 붙여넣기)을 모두 제출해주세요. (둘 다 필수)"
@@ -277,7 +291,59 @@ export function SubmitStage({
         </p>
 
         <div className="space-y-4">
-          {training ? (
+          {contest ? (
+            <>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  최종 화면(HTML) <span className="text-red-500">*</span>
+                </label>
+                {html.trim() ? (
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
+                    <span className="font-bold text-emerald-700">✅ {html === (project.vibeCurrentHtml ?? "") ? "스튜디오 '지금 버전'이 들어 있어요" : "HTML이 들어 있어요"}</span>
+                    <HtmlArtifactButton html={html} title={project.requestTitle} label="👀 화면 확인" className="text-xs font-bold text-brand underline" />
+                    {project.vibeCurrentHtml && html !== project.vibeCurrentHtml && (
+                      <button type="button" onClick={() => setHtml(project.vibeCurrentHtml ?? "")} className="text-xs font-bold text-slate-500 underline">
+                        스튜디오 지금 버전으로 바꾸기
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                    아직 스튜디오에서 만든 화면이 없어요. 「← 이전 단계」로 돌아가 바이브 코딩 스튜디오에서 만들어 주세요.
+                  </p>
+                )}
+                <p className="mt-1 text-[11px] text-slate-400">다른 버전을 내고 싶으면 스튜디오에서 그 버전으로 「되돌리기」한 뒤 다시 오세요.</p>
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  🔁 검토·개선 요약 <span className="text-red-500">*</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="AI가 만든 결과에서 무엇을 확인했고, 무엇을 왜 고쳤나요? 그대로 쓰지 않은 부분은?"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  📚 참고 자료 · 출처 <span className="text-red-500">*</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  value={sources}
+                  onChange={(e) => setSources(e.target.value)}
+                  placeholder={"검색하거나 참고한 자료의 제목·사이트·주소를 적어요. 없으면 '없음'\n예) 보건복지부 장애인 편의시설 안내, https://..."}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-slate-800">
+                  링크(URL) <span className="font-normal text-slate-400">(선택)</span>
+                </label>
+                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://... (따로 배포했다면)" />
+              </div>
+            </>
+          ) : training ? (
             <>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">{lovable ? "Lovable 게시(배포) 링크(URL)" : "산출물 링크(URL)"} <span className="text-red-500">*</span></label>
@@ -363,7 +429,7 @@ export function SubmitStage({
             <Input value={oneLiner} onChange={(e) => setOneLiner(e.target.value)} placeholder="어떤 문제를 어떻게 해결했나요?" />
           </div>
 
-          {training && (
+          {(training || contest) && (
             <AcceptanceChecklist
               criteria={project.prd.acceptanceCriteria}
               title="✅ 제출 전 자가 점검 (AI 1차 → 내가 2차 확인)"

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { generateText } from "@/lib/gemini";
+import { generateText, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, PrdData } from "@/lib/types";
 
 // 기획서(의뢰 분석 + 설계도)를 보고 '사용자 흐름'을 보기 좋은 Mermaid flowchart로 그린다.
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     }
 
     const prompt = buildUserPrompt(project.analyze, project.prd, project.requestTitle, feedback);
-    const raw = await generateText(SYSTEM_PROMPT, prompt);
+    const raw = await generateText(SYSTEM_PROMPT, prompt, { provider: providerForLab(sessionCode) });
     const mermaid = extractMermaid(raw);
     if (!/^flowchart\s+(TD|TB|LR|RL|BT)/i.test(mermaid)) {
       return NextResponse.json({ ok: false, error: "다이어그램 생성에 실패했어요. 다시 시도해주세요." }, { status: 502 });

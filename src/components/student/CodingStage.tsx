@@ -61,7 +61,6 @@ export function CodingStage({
   );
 
   const [copied, setCopied] = useState(false);
-  const [copiedAll, setCopiedAll] = useState(false);
   const [copiedKey, setCopiedKey] = useState<"" | "user" | "pw">("");
   // Canva 임시 계정(교사가 등록한 명단에서 내 학번·이름으로 조회). undefined = 불러오는 중, null = 명단에 없음.
   const [canva, setCanva] = useState<{ username: string; password: string } | null | undefined>(contest ? undefined : null);
@@ -82,11 +81,6 @@ export function CodingStage({
   }, [contest, sessionCode, student.studentId]);
 
   // Canva AI 채팅에는 파일 대신 한 번에 붙여넣기 — 세 파일을 하나로 묶어 복사.
-  async function copyAll() {
-    await navigator.clipboard.writeText(promptText);
-    setCopiedAll(true);
-    setTimeout(() => setCopiedAll(false), 2000);
-  }
   async function copyValue(key: "user" | "pw", value: string) {
     await navigator.clipboard.writeText(value);
     setCopiedKey(key);
@@ -185,7 +179,7 @@ export function CodingStage({
               </div>
             </li>
             <li>
-              <b>2. 프롬프트 넘기기</b> — Canva AI에서 <b>코드(Code)</b>로 만들기를 고르고, 아래 「📋 프롬프트 복사」를 눌러 채팅창에 붙여넣고 보내요. (설계서가 함께 들어 있어요)
+              <b>2. 프롬프트 넘기기</b> — Canva AI에서 <b>코드(Code)</b>로 만들기를 고르고, 아래 <b>구현 프롬프트</b>의 「📋 복사하기」를 눌러 채팅창에 붙여넣고 보내요. (설계서가 함께 들어 있어요. 먼저 고쳐도 돼요)
             </li>
             <li>
               <b>3. 대화로 고치기</b> — 미리보기를 직접 눌러 보며 &quot;이 부분은 이렇게 바꿔줘&quot;처럼 하나씩 요청해요. 오류가 보이면 그 오류 문구를 그대로 붙여넣고 고쳐 달라고 해요.
@@ -195,10 +189,6 @@ export function CodingStage({
               <b>4. 제출 준비</b> — 완성되면 ① <b>코드 전체</b>와 ② <b>Canva AI 채팅창 전체</b>를 복사해 제출 단계에 붙여넣어요. (게시 링크는 필요 없어요)
             </li>
           </ol>
-          <Button className="mt-3 w-full" onClick={copyAll}>
-            {copiedAll ? "복사 완료! Canva AI 채팅창에 붙여넣으세요 ✅" : "📋 프롬프트 복사 (설계서 + 구현 지시)"}
-          </Button>
-          <p className="mt-1.5 text-[11px] text-slate-400">아래 프롬프트를 먼저 고쳐도 돼요. 고친 내용이 그대로 복사돼요. (Canva 메뉴 이름은 화면에 따라 조금 다를 수 있어요)</p>
         </Card>
       )}
       <Card>

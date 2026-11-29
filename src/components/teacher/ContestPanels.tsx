@@ -506,6 +506,11 @@ function EntryDetail({
                   </div>
                 ))}
           </Section>
+          {project.submission?.contestReview && (
+            <Section title="📝 오늘 대회 후기">
+              <span className="whitespace-pre-line">{project.submission.contestReview}</span>
+            </Section>
+          )}
           <Section title="검토·개선 요약 / 출처">
             <span className="whitespace-pre-line">{project.submission?.reviewNote || "-"}</span>
             <br />

@@ -32,6 +32,7 @@ export function SubmitStage({
   const [sources, setSources] = useState(project.submission.sources ?? "");
   const [reviewNote, setReviewNote] = useState(project.submission.reviewNote ?? "");
   const [chatLog, setChatLog] = useState(project.submission.chatLog ?? "");
+  const [contestReview, setContestReview] = useState(project.submission.contestReview ?? "");
   const [fileUrl, setFileUrl] = useState(project.submission.html ? "" : project.submission.url ?? "");
   const [fileName, setFileName] = useState(project.submission.htmlFileName ?? "");
   const [fileError, setFileError] = useState("");
@@ -92,7 +93,7 @@ export function SubmitStage({
   const htmlRequired = training && !chatgptSite; // 교사 연수는 발표자료 퀄리티를 위해 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
   const complete = canva
-    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !chatTooLong && !uploading
+    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !!contestReview.trim() && !tooBig && !chatTooLong && !uploading
     : contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
     : training
@@ -166,12 +167,12 @@ export function SubmitStage({
           etc: project.submission.etc ?? null,
           slidesHtml: project.submission.slidesHtml ?? null,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength, contestReview: contestReview.trim() } : {}) } : {}),
         },
       });
       await setDoc(
         doc(db, submissionPath(sessionCode, project.id)),
-        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}) },
+        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength, contestReview: contestReview.trim() } : {}) } : {}) },
         { merge: true }
       );
       onDone?.();
@@ -208,7 +209,7 @@ export function SubmitStage({
           oneLiner,
           slidesHtml: priorSlidesHtml,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength, contestReview: contestReview.trim() } : {}) } : {}),
         },
         currentStep: "done",
         completedAt: now,
@@ -230,7 +231,7 @@ export function SubmitStage({
         html: submittedHtml,
         htmlFileName: submittedFileName,
         acceptanceCriteria: project.prd.acceptanceCriteria ?? null,
-        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
+        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength, contestReview: contestReview.trim() } : {}) } : {}),
         slidesHtml: priorSlidesHtml,
         badges: student.badges,
         submittedAt: now,
@@ -536,6 +537,20 @@ export function SubmitStage({
             <label className="mb-1 block text-sm font-bold text-slate-800">한 줄 소개</label>
             <Input value={oneLiner} onChange={(e) => setOneLiner(e.target.value)} placeholder="어떤 문제를 어떻게 해결했나요?" />
           </div>
+
+          {canva && (
+            <div>
+              <label className="mb-1 block text-sm font-bold text-slate-800">
+                📝 오늘 대회 후기 <span className="text-red-500">*</span>
+              </label>
+              <Textarea
+                rows={4}
+                value={contestReview}
+                onChange={(e) => setContestReview(e.target.value)}
+                placeholder={"오늘 대회에서 가장 어려웠던 점, 새로 배운 점, AI와 함께 만들며 느낀 점을 자유롭게 적어 주세요."}
+              />
+            </div>
+          )}
 
           {(training || contest) && (
             <AcceptanceChecklist

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { SessionDoc, Slide } from "@/lib/types";
-import { SEED_SLIDES, seedSlidesForLab } from "@/lib/constants";
+import { ACTIVE_TRAINING_LAB_ID, CONTEST_LAB_ID, SEED_SLIDES, isTrainingLab, seedSlidesForLab } from "@/lib/constants";
 import { Button, Card, Textarea } from "@/components/ui";
 
 export function SlidesPanel({ sessionCode, pin, session }: { sessionCode: string; pin: string; session: SessionDoc }) {
@@ -38,21 +38,17 @@ export function SlidesPanel({ sessionCode, pin, session }: { sessionCode: string
     setSlides((prev) => prev.filter((_, idx) => idx !== i).map((s, idx) => ({ ...s, index: idx })));
   }
 
-  async function loadDefaults() {
-    if (!confirm("현재 슬라이드를 기본 안내 슬라이드(단계별 전체)로 교체할까요? 편집한 내용은 사라져요.")) return;
-    const defaults = SEED_SLIDES.map((markdown, index) => ({ index, markdown }));
-    setSlides(defaults);
-    setSaving(true);
-    try {
-      await call({ slides: defaults, currentSlideIndex: 0 });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function loadTraining() {
-    if (!confirm("현재 슬라이드를 이 기수의 '교사 연수용' 기본 슬라이드로 교체할까요? 편집한 내용은 사라져요.")) return;
-    const set = seedSlidesForLab(sessionCode).map((markdown, index) => ({ index, markdown }));
+  // 수업 / 연수 / 대회 기본 슬라이드 불러오기. 연수는 지금 보고 있는 기수(연수 모드가 아니면 현재 진행 기수)의 슬라이드.
+  async function loadPreset(kind: "class" | "training" | "contest") {
+    const name = { class: "수업", training: "연수", contest: "대회" }[kind];
+    if (!confirm(`현재 슬라이드를 '${name}' 기본 슬라이드로 교체할까요? 편집한 내용은 사라져요.`)) return;
+    const source =
+      kind === "class"
+        ? SEED_SLIDES
+        : kind === "contest"
+        ? seedSlidesForLab(CONTEST_LAB_ID)
+        : seedSlidesForLab(isTrainingLab(sessionCode) ? sessionCode : ACTIVE_TRAINING_LAB_ID);
+    const set = source.map((markdown, index) => ({ index, markdown }));
     setSlides(set);
     setSaving(true);
     try {
@@ -119,15 +115,18 @@ export function SlidesPanel({ sessionCode, pin, session }: { sessionCode: string
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold">슬라이드 ({slides.length}장)</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={saving} onClick={loadTraining}>
-              🧑‍🏫 교사 연수용 불러오기
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={saving} onClick={() => loadPreset("class")}>
+              🎒 수업 불러오기
             </Button>
-            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={saving} onClick={loadDefaults}>
-              ↺ 기본(학생용) 불러오기
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={saving} onClick={() => loadPreset("training")}>
+              🧑‍🏫 연수 불러오기
+            </Button>
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={saving} onClick={() => loadPreset("contest")}>
+              🏆 대회 불러오기
             </Button>
           </div>
         </div>
-        <p className="mb-3 text-xs text-slate-500">단계별 안내 슬라이드가 미리 준비돼 있어요. 학생용/교사 연수용 중 골라 불러오고, 필요하면 수정·추가하세요.</p>
+        <p className="mb-3 text-xs text-slate-500">단계별 안내 슬라이드가 미리 준비돼 있어요. 수업 / 연수 / 대회 중 골라 불러오고, 필요하면 수정·추가하세요.</p>
         <div className="space-y-3">
           {slides.map((s, i) => (
             <div key={i} className="rounded-lg border border-slate-200 p-3">

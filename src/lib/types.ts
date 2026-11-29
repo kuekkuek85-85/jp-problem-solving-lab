@@ -104,7 +104,8 @@ export interface TrainingSurvey {
   vibeExperience: "yes" | "no"; // 바이브 코딩 경험
   vibeApps: string; // 만들어 본 앱(있다일 때, 콤마 구분)
   workIdea: string; // 오늘 만들고 싶은 업무 아이디어
-  antiOutsourcing: string; // 사고의 외주화 방지 노력(선택)
+  antiOutsourcing: string; // 사고의 외주화 방지 노력(선택) — 학부모: 자녀 AI 사용 관련 걱정·궁금한 점
+  aiUsage?: "none" | "sometimes" | "often"; // 학부모: 평소 생성형 AI 사용 정도
   submittedAt: number;
 }
 

@@ -37,6 +37,8 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
   const [vibeApps, setVibeApps] = useState("");
   const [workIdea, setWorkIdea] = useState("");
   const [antiOutsourcing, setAntiOutsourcing] = useState("");
+  // 학부모: 평소 생성형 AI 사용 정도
+  const [aiUsage, setAiUsage] = useState<"none" | "sometimes" | "often" | "">("");
 
   const [checked, setChecked] = useState<boolean[]>(Array(ETHICS_PLEDGE_ITEMS.length).fill(false));
   const [saving, setSaving] = useState(false);
@@ -57,7 +59,8 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
     setStep("ethics");
   }
 
-  const surveyComplete = (parent || !!subject.trim()) && !!vibeExperience && !!workIdea.trim();
+  // 학부모: 바이브 코딩 경험 + 생성형 AI 사용 정도만 필수. 교사: 교과·경험·아이디어 필수.
+  const surveyComplete = parent ? !!vibeExperience && !!aiUsage : !!subject.trim() && !!vibeExperience && !!workIdea.trim();
   async function submitSurvey() {
     if (!surveyComplete) return;
     setSaving(true);
@@ -67,9 +70,10 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
       toolsOther: toolsOther.trim(),
       paidTools: paidTools.trim(),
       vibeExperience: vibeExperience as "yes" | "no",
-      vibeApps: vibeExperience === "yes" ? vibeApps.trim() : "",
+      vibeApps: !parent && vibeExperience === "yes" ? vibeApps.trim() : "",
       workIdea: workIdea.trim(),
       antiOutsourcing: antiOutsourcing.trim(),
+      ...(parent && aiUsage ? { aiUsage } : {}),
       submittedAt: Date.now(),
     };
     await updateDoc(doc(db, studentPath(sessionCode, student.studentId)), {
@@ -125,7 +129,109 @@ export function Onboarding({ sessionCode, student }: { sessionCode: string; stud
         </Card>
       )}
 
-      {step === "intro" && isTraining && (
+      {step === "intro" && isTraining && parent && (
+        <Card>
+          <h2 className="mb-1 text-lg font-black">연수 참가 등록 — 사전 설문</h2>
+          <p className="mb-5 text-sm text-slate-500">편하게 답해 주세요. 정답은 없어요. (1~2분)</p>
+
+          <div className="space-y-6">
+            <div>
+              <p className="mb-2 text-sm font-bold text-slate-800">
+                1. 자녀의 학교급·학년을 적어 주세요. <span className="font-normal text-slate-400">(선택)</span>
+              </p>
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="예: 중학교 1학년 / 초등 5학년 (이름은 적지 마세요)" />
+            </div>
+
+            <div>
+              <p className="mb-1 text-sm font-bold text-slate-800">2. 바이브 코딩을 해 본 적이 있나요?</p>
+              <p className="mb-2 text-xs text-slate-400">💡 {VIBE_CODING_ONELINE}</p>
+              <div className="flex gap-2">
+                {([
+                  ["no", "아니요, 처음이에요"],
+                  ["yes", "네, 해 본 적 있어요"],
+                ] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setVibeExperience(v)}
+                    className={`flex-1 rounded-lg border px-2 py-2 text-xs font-bold transition ${
+                      vibeExperience === v ? "border-brand-soft bg-brand/5 text-brand-deep" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-bold text-slate-800">3. 평소 ChatGPT·Gemini 같은 생성형 AI를 얼마나 쓰시나요?</p>
+              <div className="flex gap-2">
+                {([
+                  ["none", "아직 안 써 봤어요"],
+                  ["sometimes", "가끔 써요"],
+                  ["often", "자주 써요(주 1회 이상)"],
+                ] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setAiUsage(v)}
+                    className={`flex-1 rounded-lg border px-2 py-2 text-xs font-bold transition ${
+                      aiUsage === v ? "border-brand-soft bg-brand/5 text-brand-deep" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {aiUsage && aiUsage !== "none" && (
+              <div>
+                <p className="mb-2 text-sm font-bold text-slate-800">4. 써 본 생성형 AI를 모두 골라 주세요. (복수 선택)</p>
+                <div className="flex flex-wrap gap-2">
+                  {TRAINING_TOOLS_PARENT.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => toggleTool(t)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                        tools.includes(t) ? "border-brand-soft bg-brand/5 text-brand-deep" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <Input className="mt-2" value={toolsOther} onChange={(e) => setToolsOther(e.target.value)} placeholder="그 밖에 써 본 AI가 있다면 (선택)" />
+              </div>
+            )}
+
+            <div>
+              <p className="mb-2 text-sm font-bold text-slate-800">
+                {aiUsage && aiUsage !== "none" ? 5 : 4}. 자녀가 생성형 AI를 쓸 때 걱정되거나 궁금한 점이 있나요?{" "}
+                <span className="font-normal text-slate-400">(선택)</span>
+              </p>
+              <Textarea rows={2} value={antiOutsourcing} onChange={(e) => setAntiOutsourcing(e.target.value)} placeholder="예: 숙제를 AI에 다 맡길까 걱정돼요 / 어떻게 쓰게 해야 할지 궁금해요" />
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-bold text-slate-800">
+                {aiUsage && aiUsage !== "none" ? 6 : 5}. 오늘 아이와의 소통·마음 교육을 위해 만들어 보고 싶은 것이 있나요?{" "}
+                <span className="font-normal text-slate-400">(선택 — 의뢰 예시에서 골라도 돼요)</span>
+              </p>
+              <Textarea rows={2} value={workIdea} onChange={(e) => setWorkIdea(e.target.value)} placeholder="예: 아이와 매일 기분을 나누는 감정 일기 / 저녁 식탁 가족 대화 카드" />
+            </div>
+          </div>
+
+          <Button className="mt-6 w-full" disabled={saving || !surveyComplete} onClick={submitSurvey}>
+            {saving ? "저장 중..." : "다음: AI 윤리 서약"}
+          </Button>
+          {!surveyComplete && <p className="mt-2 text-center text-xs text-slate-400">2번(바이브 코딩 경험)·3번(생성형 AI 사용)은 꼭 답해 주세요.</p>}
+        </Card>
+      )}
+
+      {step === "intro" && isTraining && !parent && (
         <Card>
           <h2 className="mb-1 text-lg font-black">연수 참가자 등록 — 사전 설문</h2>
           <p className="mb-5 text-sm text-slate-500">간단한 사전 설문이에요. 편하게 답해주세요.</p>

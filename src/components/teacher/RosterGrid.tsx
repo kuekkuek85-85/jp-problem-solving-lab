@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { studentPath } from "@/lib/paths";
-import { isTrainingLab } from "@/lib/constants";
+import { isParentLab, isTrainingLab } from "@/lib/constants";
 import { useMyProjects, useSubmissions } from "@/lib/hooks";
 import { STAGE_LABELS, type HelpRequestDoc, type Level, type ProjectDoc, type ProjectStep, type StudentDoc } from "@/lib/types";
 import { Card, LevelBadge, TrafficDot } from "@/components/ui";
@@ -133,6 +133,7 @@ function StudentDetailModal({
   onClose: () => void;
 }) {
   const allProjects = useMyProjects(sessionCode, student.studentId);
+  const parentLab = isParentLab(sessionCode);
 
   async function setLevel(level: Level) {
     await updateDoc(doc(db, studentPath(sessionCode, student.studentId)), { level });
@@ -185,17 +186,22 @@ function StudentDetailModal({
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
             <p className="mb-2 text-xs font-bold text-amber-700">🧑‍🏫 연수 사전 설문</p>
             <div className="space-y-1 text-slate-700">
-              {student.trainingSurvey.subject && <p><b>담당 교과:</b> {student.trainingSurvey.subject}</p>}
+              {student.trainingSurvey.subject && <p><b>{parentLab ? "자녀 학교급" : "담당 교과"}:</b> {student.trainingSurvey.subject}</p>}
+              {student.trainingSurvey.aiUsage && (
+                <p>
+                  <b>생성형 AI 사용:</b> {{ none: "아직 안 써 봄", sometimes: "가끔", often: "자주(주 1회 이상)" }[student.trainingSurvey.aiUsage]}
+                </p>
+              )}
               <p>
-                <b>사용해 본 도구:</b>{" "}
+                <b>{parentLab ? "써 본 생성형 AI" : "사용해 본 도구"}:</b>{" "}
                 {[...student.trainingSurvey.tools, student.trainingSurvey.toolsOther].filter(Boolean).join(", ") || "없음"}
               </p>
               {student.trainingSurvey.paidTools && <p><b>유료 구독 도구:</b> {student.trainingSurvey.paidTools}</p>}
               <p><b>바이브 코딩 경험:</b> {student.trainingSurvey.vibeExperience === "yes" ? "있다" : "없다"}</p>
               {student.trainingSurvey.vibeApps && <p><b>만들어 본 앱:</b> {student.trainingSurvey.vibeApps}</p>}
-              <p><b>오늘 만들고 싶은 것:</b> {student.trainingSurvey.workIdea}</p>
+              {student.trainingSurvey.workIdea && <p><b>오늘 만들고 싶은 것:</b> {student.trainingSurvey.workIdea}</p>}
               {student.trainingSurvey.antiOutsourcing && (
-                <p><b>사고의 외주화 방지 노력:</b> {student.trainingSurvey.antiOutsourcing}</p>
+                <p><b>{parentLab ? "자녀 AI 사용 관련 걱정·궁금한 점" : "사고의 외주화 방지 노력"}:</b> {student.trainingSurvey.antiOutsourcing}</p>
               )}
             </div>
           </div>

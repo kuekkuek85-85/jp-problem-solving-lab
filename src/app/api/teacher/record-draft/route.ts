@@ -195,7 +195,9 @@ export async function POST(req: Request) {
   if (training && student.trainingSurvey) {
     const sv = student.trainingSurvey;
     digest.push(
-      `사전 설문: 사용 도구=${[...sv.tools, sv.toolsOther].filter(Boolean).join(", ") || "없음"} / 바이브 코딩 경험=${sv.vibeExperience === "yes" ? "있음" : "없음"}${sv.vibeApps ? ` / 만들어 본 앱=${sv.vibeApps}` : ""} / 오늘 만들고 싶은 것=${sv.workIdea || "-"}${sv.antiOutsourcing ? ` / 사고의 외주화 방지 노력=${sv.antiOutsourcing}` : ""}`
+      isParentLab(sessionCode)
+        ? `사전 설문: 바이브 코딩 경험=${sv.vibeExperience === "yes" ? "있음" : "없음"} / 생성형 AI 사용=${{ none: "안 써 봄", sometimes: "가끔", often: "자주" }[sv.aiUsage ?? "none"]} / 써 본 AI=${[...sv.tools, sv.toolsOther].filter(Boolean).join(", ") || "없음"} / 오늘 만들고 싶은 것=${sv.workIdea || "-"}${sv.antiOutsourcing ? ` / 자녀 AI 사용 관련 걱정·궁금한 점=${sv.antiOutsourcing}` : ""}`
+        : `사전 설문: 사용 도구=${[...sv.tools, sv.toolsOther].filter(Boolean).join(", ") || "없음"} / 바이브 코딩 경험=${sv.vibeExperience === "yes" ? "있음" : "없음"}${sv.vibeApps ? ` / 만들어 본 앱=${sv.vibeApps}` : ""} / 오늘 만들고 싶은 것=${sv.workIdea || "-"}${sv.antiOutsourcing ? ` / 사고의 외주화 방지 노력=${sv.antiOutsourcing}` : ""}`
     );
   }
 

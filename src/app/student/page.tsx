@@ -6,7 +6,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath, studentPath } from "@/lib/paths";
 import { loadStudentAuth } from "@/lib/local-auth";
-import { LAB_ID, contestUsesStudio, isTrainingLab, labLabel } from "@/lib/constants";
+import { LAB_ID, contestUsesStudio, isContestLab, isTrainingLab, labLabel } from "@/lib/constants";
 import { useHelpRequests, useMyProjects, usePresentation, useProject, useRequests, useSession, useStudent, useStudents, useSubmissions } from "@/lib/hooks";
 import type { ProjectStep, Stage } from "@/lib/types";
 import { Spinner } from "@/components/ui";
@@ -74,6 +74,18 @@ export default function StudentPage() {
     };
   }, [sessionCode, studentId]);
 
+  // 대회: 수준 자가 진단·윤리 서약 없이 바로 시작 — 서약 완료로 표시해 온보딩을 건너뛴다(교사 현황판 상태도 정상 표시).
+  const skipOnboarding = isContestLab(sessionCode);
+  const needsAutoPledge = skipOnboarding && !!student && !student.ethicsPledge.checkedAll;
+  useEffect(() => {
+    if (!needsAutoPledge || !studentId || !student) return;
+    updateDoc(doc(db, studentPath(sessionCode, studentId)), {
+      ethicsPledge: { checkedAll: true, pledgedAt: Date.now() },
+      badges: student.badges.includes("ready") ? student.badges : [...student.badges, "ready"],
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsAutoPledge, sessionCode, studentId]);
+
   if (!studentId) return null;
   if (sessionLoading || studentLoading || !session || !student) {
     return (
@@ -115,7 +127,7 @@ export default function StudentPage() {
   }
 
   // 1) 윤리 서약 전에는 항상 온보딩(서약을 마치면 바로 활동에 들어간다)
-  if (!student.ethicsPledge.checkedAll) {
+  if (!student.ethicsPledge.checkedAll && !skipOnboarding) {
     return <Onboarding sessionCode={sessionCode} student={student} />;
   }
 

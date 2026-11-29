@@ -34,7 +34,7 @@ export const isTrainingLab = (sessionCode: string) => TRAINING_LAB_IDS.has(sessi
 // AI는 외부 도구 대신 플랫폼 안 '바이브 코딩 스튜디오'(OpenAI → 실패 시 Gemini)를 쓰고 모든 프롬프트가 저장된다.
 export const CONTEST_LAB_ID = "contest2026";
 export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
-// true인 동안 로그인 화면 기본 탭이 '🏆 대회 참가'가 된다(대회 후 false로).
+// true인 동안 로그인 화면 기본 탭이 '🏆 대회 참가', 교사 대시보드 기본 모드가 '🏆 대회'가 된다(대회 후 false로).
 export const CONTEST_LOGIN_DEFAULT = true;
 export const isContestLab = (sessionCode: string) => sessionCode === CONTEST_LAB_ID;
 // 대회 1인당 스튜디오 요청 상한·세션 총량(비용 보호). 환경변수로 덮어쓸 수 있다(서버).

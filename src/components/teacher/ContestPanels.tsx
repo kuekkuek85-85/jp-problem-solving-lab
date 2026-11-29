@@ -65,7 +65,7 @@ export function ContestControl({
     if (CONTEST_USE_VIBE_STUDIO || !pin) return;
     const STALE = /바이브 코딩 스튜디오|플랫폼 AI 스튜디오/;
     // 슬라이드는 옛 문구가 든 장만 같은 순서의 기본 슬라이드로 바꾼다(직접 고친 다른 장은 그대로).
-    const SLIDE_STALE = /바이브 코딩 스튜디오|플랫폼 AI 스튜디오|자동으로 기록·제출돼요/;
+    const SLIDE_STALE = /바이브 코딩 스튜디오|플랫폼 AI 스튜디오|자동으로 기록·제출돼요|게시 링크 · HTML 코드|Microsoft로 계속하기|게시\(공유\) 링크/;
     const slides = session.slides ?? [];
     if (slides.some((sl, i) => SLIDE_STALE.test(sl.markdown) && SEED_SLIDES_CONTEST[i])) {
       const next = slides.map((sl, i) => (SLIDE_STALE.test(sl.markdown) && SEED_SLIDES_CONTEST[i] ? { ...sl, markdown: SEED_SLIDES_CONTEST[i] } : sl));
@@ -147,6 +147,34 @@ export function ContestControl({
 
   const k = (n?: number) => ((n ?? 0) / 1000).toFixed(1) + "k";
 
+  // Canva 임시 계정 등록(한 줄에 "학번 이름 사용자이름 임시비밀번호" — 탭·공백·'/' 구분 모두 허용)
+  const [canvaText, setCanvaText] = useState("");
+  const [canvaCount, setCanvaCount] = useState<number | null>(null);
+  const [canvaMsg, setCanvaMsg] = useState("");
+  useEffect(() => {
+    if (CONTEST_USE_VIBE_STUDIO) return;
+    call({ action: "canvaAccountCount" }).then((d) => d.ok && setCanvaCount(d.count));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionCode, pin]);
+  const parsedCanva = canvaText
+    .split(/\n/)
+    .map((line) => line.trim().match(/^(\d{5})\s*[\/\s]\s*([가-힣A-Za-z]{2,10})\s+(\S+)\s+(\S+)$/))
+    .filter((m): m is RegExpMatchArray => !!m)
+    .map((m) => ({ no: m[1], name: m[2], username: m[3], password: m[4] }));
+  async function saveCanva() {
+    if (!parsedCanva.length) return;
+    setBusy(true);
+    try {
+      const d = await call({ action: "canvaAccounts", accounts: parsedCanva });
+      if (!d.ok) return setCanvaMsg(`실패: ${d.error}`);
+      setCanvaCount(d.count);
+      setCanvaText("");
+      setCanvaMsg(`✅ ${d.saved}명 등록했어요.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Card className="mb-4 border-amber-200 bg-amber-50/60">
       <div className="flex flex-wrap items-center gap-3">
@@ -172,6 +200,23 @@ export function ContestControl({
       </p>
       <p className="mt-0.5 text-[11px] text-slate-400">실제 비용은 OpenAI 대시보드(Usage)에서 확인하세요. 학생 화면 요청만 집계돼요.</p>
       {check && <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-white p-2 text-xs text-slate-700">{check}</pre>}
+      {!CONTEST_USE_VIBE_STUDIO && (
+        <details className="mt-2 rounded-lg bg-white p-2 text-xs">
+          <summary className="cursor-pointer font-bold text-violet-800">
+            🎨 Canva 임시 계정 {canvaCount == null ? "" : canvaCount > 0 ? `— ${canvaCount}명 등록됨` : "— 아직 등록 안 됨"}
+          </summary>
+          <p className="mt-1 text-slate-500">
+            한 줄에 한 명씩 <code>학번 이름 사용자이름 임시비밀번호</code> (탭·띄어쓰기 구분). 학생은 구현 단계에서 학번·이름이 맞는 자기 계정만 봐요. 같은 학번을 다시 넣으면 덮어써요.
+          </p>
+          <Textarea rows={4} value={canvaText} onChange={(e) => setCanvaText(e.target.value)} placeholder={"10101\t홍길동\thappybluecat12\tsunnyredfox345"} className="mt-1 font-mono text-xs" />
+          <div className="mt-1 flex items-center gap-2">
+            <Button className="!px-3 !py-1.5 text-xs" disabled={busy || !parsedCanva.length} onClick={saveCanva}>
+              {parsedCanva.length}명 등록
+            </Button>
+            {canvaMsg && <span className="font-bold text-slate-600">{canvaMsg}</span>}
+          </div>
+        </details>
+      )}
     </Card>
   );
 }

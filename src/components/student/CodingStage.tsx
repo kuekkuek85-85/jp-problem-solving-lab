@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CONTEST_CANVA_INVITE_URL, contestCanvaAccount, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
+import { useEffect, useState } from "react";
+import { CONTEST_CANVA_LOGIN_URL, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
 import { advanceProject } from "@/lib/actions";
 import { buildAgentsMd, buildSpecMd, buildCodingPrompt, type PromptMode, type PromptPace } from "@/lib/spec-export";
 import type { ProjectDoc, StudentDoc } from "@/lib/types";
@@ -61,8 +61,24 @@ export function CodingStage({
 
   const [copied, setCopied] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
-  const [copiedId, setCopiedId] = useState(false);
-  const canvaId = contest ? contestCanvaAccount(student.studentNo || student.studentId) : "";
+  const [copiedKey, setCopiedKey] = useState<"" | "user" | "pw">("");
+  // Canva 임시 계정(교사가 등록한 명단에서 내 학번·이름으로 조회). undefined = 불러오는 중, null = 명단에 없음.
+  const [canva, setCanva] = useState<{ username: string; password: string } | null | undefined>(contest ? undefined : null);
+  useEffect(() => {
+    if (!contest) return;
+    let alive = true;
+    fetch("/api/contest/canva-account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionCode, studentId: student.studentId }),
+    })
+      .then((r) => r.json())
+      .then((d) => alive && setCanva(d.ok && d.found ? { username: d.username, password: d.password } : null))
+      .catch(() => alive && setCanva(null));
+    return () => {
+      alive = false;
+    };
+  }, [contest, sessionCode, student.studentId]);
 
   // Canva AI 채팅에는 파일 대신 한 번에 붙여넣기 — 세 파일을 하나로 묶어 복사.
   async function copyAll() {
@@ -71,10 +87,10 @@ export function CodingStage({
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
   }
-  async function copyId() {
-    await navigator.clipboard.writeText(canvaId);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+  async function copyValue(key: "user" | "pw", value: string) {
+    await navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(""), 2000);
   }
   const [celebrate, setCelebrate] = useState(false);
 
@@ -139,18 +155,33 @@ export function CodingStage({
           <h2 className="mb-2 text-lg font-black text-violet-900">🎨 오늘은 Canva AI로 만들어요</h2>
           <ol className="space-y-2.5 text-sm text-slate-700">
             <li>
-              <b>1. Canva 학급 들어가기</b> —{" "}
-              <a href={CONTEST_CANVA_INVITE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-violet-700 underline">
-                초대 링크 열기 ↗
+              <b>1. Canva 로그인</b> —{" "}
+              <a href={CONTEST_CANVA_LOGIN_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-violet-700 underline">
+                canva.com/abc 열기 ↗
               </a>{" "}
-              → <b>Microsoft로 계속하기</b>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs">
-                <span className="text-slate-500">내 계정</span>
-                <code className="font-bold text-slate-900">{canvaId}</code>
-                <button type="button" onClick={copyId} className="font-bold text-violet-700 underline">
-                  {copiedId ? "복사됨 ✅" : "복사"}
-                </button>
-                <span className="w-full text-slate-400">비밀번호는 감독 선생님이 알려줘요. 이미 로그인돼 있으면 그대로 쓰면 돼요.</span>
+              → 아래 <b>사용자 이름</b>과 <b>임시 비밀번호</b>를 넣고 → <b>새 비밀번호</b>로 바꿔요.
+              <div className="mt-1.5 space-y-1.5 rounded-lg bg-white px-3 py-2 text-sm">
+                {canva === undefined ? (
+                  <p className="text-xs text-slate-400">내 계정을 불러오는 중…</p>
+                ) : canva === null ? (
+                  <p className="text-xs font-bold text-amber-700">명단에서 내 계정을 찾지 못했어요. 감독 선생님께 손을 들어 알려 주세요.</p>
+                ) : (
+                  <>
+                    {([
+                      ["user", "사용자 이름(ID)", canva.username],
+                      ["pw", "임시 비밀번호(PW)", canva.password],
+                    ] as const).map(([key, label, value]) => (
+                      <div key={key} className="flex flex-wrap items-center gap-2">
+                        <span className="w-32 text-xs text-slate-500">{label}</span>
+                        <code className="rounded bg-slate-100 px-2 py-0.5 text-base font-bold tracking-wide text-slate-900">{value}</code>
+                        <button type="button" onClick={() => copyValue(key, value)} className="rounded-md bg-violet-600 px-2.5 py-1 text-xs font-bold text-white">
+                          {copiedKey === key ? "복사됨 ✅" : "복사"}
+                        </button>
+                      </div>
+                    ))}
+                    <p className="text-[11px] text-slate-400">새 비밀번호는 잊지 않게 꼭 기억해 두세요. 이미 바꿨다면 새 비밀번호로 로그인해요.</p>
+                  </>
+                )}
               </div>
             </li>
             <li>
@@ -161,7 +192,7 @@ export function CodingStage({
               AI가 만든 결과는 꼭 내가 확인하고 고쳐요(심사 ‘AI 협업 과정’).
             </li>
             <li>
-              <b>4. 제출 준비</b> — 완성되면 ① <b>게시(공유) 링크</b>, ② <b>코드 전체 복사</b>, ③ <b>Canva AI 채팅창 전체 복사</b> 세 가지를 제출 단계에 붙여넣어요.
+              <b>4. 제출 준비</b> — 완성되면 ① <b>코드 전체</b>와 ② <b>Canva AI 채팅창 전체</b>를 복사해 제출 단계에 붙여넣어요. (게시 링크는 필요 없어요)
             </li>
           </ol>
           <Button className="mt-3 w-full" onClick={copyAll}>

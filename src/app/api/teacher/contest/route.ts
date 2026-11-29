@@ -22,6 +22,23 @@ export async function POST(req: Request) {
     await db.doc(`sessions/${sessionCode}`).set({ aiEnabled: !!body.enabled }, { merge: true });
     return NextResponse.json({ ok: true, aiEnabled: !!body.enabled });
   }
+  // Canva 임시 계정 등록·현황(학번 → 사용자 이름·임시 비밀번호). 저장소가 아닌 DB에만 두며, 클라이언트 규칙상 직접 읽을 수 없다.
+  if (body.action === "canvaAccounts") {
+    const list = Array.isArray(body.accounts) ? body.accounts : [];
+    const clean = list
+      .map((x: Record<string, unknown>) => ({ no: String(x.no ?? "").trim(), name: String(x.name ?? "").trim(), username: String(x.username ?? "").trim(), password: String(x.password ?? "").trim() }))
+      .filter((x: { no: string; name: string; username: string; password: string }) => /^\d{5}$/.test(x.no) && x.name && x.username && x.password);
+    if (!clean.length) return NextResponse.json({ ok: false, error: "등록할 계정을 찾지 못했어요. (학번 이름 사용자이름 임시비밀번호)" }, { status: 400 });
+    const batch = db.batch();
+    for (const x of clean) batch.set(db.doc(`sessions/${sessionCode}/canvaAccounts/${x.no}`), { ...x, updatedAt: Date.now() });
+    await batch.commit();
+    const count = (await db.collection(`sessions/${sessionCode}/canvaAccounts`).count().get()).data().count;
+    return NextResponse.json({ ok: true, saved: clean.length, count });
+  }
+  if (body.action === "canvaAccountCount") {
+    const count = (await db.collection(`sessions/${sessionCode}/canvaAccounts`).count().get()).data().count;
+    return NextResponse.json({ ok: true, count });
+  }
   if (body.action === "aiCheck") {
     const [openai, gemini] = await Promise.all([pingProvider("openai"), pingProvider("gemini")]);
     return NextResponse.json({ ok: true, openai, gemini });

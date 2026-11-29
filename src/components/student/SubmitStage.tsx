@@ -47,7 +47,7 @@ export function SubmitStage({
   const training = isTrainingLab(sessionCode);
   // 대회: 산출물 HTML(스튜디오) + 출처 + 검토·개선 요약 필수, 링크는 선택.
   const contest = isContestLab(sessionCode);
-  // 대회 구현 도구: 스튜디오(연구소 안) 또는 Canva AI(외부). Canva면 게시 링크 + HTML 코드 + 채팅 기록 필수.
+  // 대회 구현 도구: 스튜디오(연구소 안) 또는 Canva AI(외부). Canva면 HTML 코드 + 채팅 기록 필수(게시 링크 없음 — 임시 계정이라 게시 불가).
   const studio = contestUsesStudio(sessionCode);
   const canva = contest && !studio;
   // Firestore 문서 1MB 제한 — HTML + 채팅 기록 합계가 너무 크면 제출 전에 막는다.
@@ -61,7 +61,7 @@ export function SubmitStage({
   const htmlRequired = training && !chatgptSite; // 교사 연수는 발표자료 퀄리티를 위해 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
   const complete = canva
-    ? !!url.trim() && !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !uploading
+    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !uploading
     : contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
     : training
@@ -296,7 +296,7 @@ export function SubmitStage({
         <h2 className="mb-1 text-lg font-black">해결안 제출 · 배포</h2>
         <p className="mb-5 text-sm text-slate-500">
           {canva
-            ? "Canva AI로 만든 작품의 게시 링크, HTML 코드, Canva AI 채팅 기록 전체를 붙여넣어 제출해요."
+            ? "Canva AI로 만든 작품의 HTML 코드 전체와 Canva AI 채팅 기록 전체를 붙여넣어 제출해요."
             : contest
             ? "스튜디오에서 만든 최종 화면(HTML)과 함께, AI 결과를 어떻게 검토·개선했는지와 참고 자료 출처를 적어 제출해요."
             : training
@@ -311,12 +311,6 @@ export function SubmitStage({
         <div className="space-y-4">
           {canva ? (
             <>
-              <div>
-                <label className="mb-1 block text-sm font-bold text-slate-800">
-                  🔗 Canva 게시(공유) 링크 <span className="text-red-500">*</span>
-                </label>
-                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://... (Canva에서 게시·공유한 링크)" />
-              </div>
               <div>
                 <label className="mb-1 block text-sm font-bold text-slate-800">
                   💻 HTML 코드 <span className="text-red-500">*</span>

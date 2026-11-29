@@ -41,10 +41,8 @@ export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
 // 대회 구현 도구. false = 외부 Canva AI(학급 초대로 Pro)로 구현하고 채팅 기록·게시 링크·HTML 코드를 제출.
 // true = 연구소 안의 바이브 코딩 스튜디오(VibeStudio — 응답 속도 개선 후 다시 쓸 예정, 코드는 보존).
 export const CONTEST_USE_VIBE_STUDIO = false;
-export const CONTEST_CANVA_INVITE_URL =
-  "https://www.canva.com/brand/join?token=9hC_gUJ0zOfrXKY8qdboKw&brandingVariant=edu&invitationDestinationType=group";
-// 교사가 미리 만들어 둔 Microsoft 계정(학번 5자리). 비밀번호는 감독 교사가 현장에서 안내(저장소에 두지 않음).
-export const contestCanvaAccount = (studentNo: string) => `test26${studentNo}@jangpyung.sen.ms.kr`;
+// Canva 학급 임시 계정 로그인 주소. 계정(학번별 사용자 이름·임시 비밀번호)은 교사가 대시보드에서 등록 → DB에만 저장.
+export const CONTEST_CANVA_LOGIN_URL = "https://canva.com/abc";
 export const contestUsesStudio = (sessionCode: string) => isContestLab(sessionCode) && CONTEST_USE_VIBE_STUDIO;
 // 같은 날(11/30) 대회(15~17시)와 학부모 연수(19~21시)가 이어지므로 기본 화면을 시각으로 나눈다.
 // - 이 시각 전: 로그인 기본 탭 '🏆 대회 참가', 교사 대시보드 기본 모드 '🏆 대회'
@@ -722,7 +720,7 @@ export const SEED_SLIDES_CONTEST: string[] = [
   `# 🏆 2026 인공지능 프로그래밍 대회
 - 일시: 11. 30.(월) 15:00~17:00 · 장소: 미래관 2층 이룸
 - 주어진 주제의 문제를 **문제 정의 → 기획·설계 → 바이브 코딩 구현 → 검토·개선** 으로 해결해요.
-- 설계는 연구소에서, 구현은 **Canva AI**로! 마지막에 **게시 링크 · HTML 코드 · 채팅 기록**을 제출해요.`,
+- 설계는 연구소에서, 구현은 **Canva AI**로! 마지막에 **HTML 코드 · 채팅 기록**을 제출해요.`,
 
   `# 📖 대회 규칙 (오픈북)
 - 생성형 AI는 **학급 Canva AI만** 사용해요. (다른 AI 사용 금지)
@@ -735,14 +733,14 @@ export const SEED_SLIDES_CONTEST: string[] = [
 2. 📐 **기획·설계** — 핵심 기능 · 화면 · 수용 기준(성공 기준)
 3. 🔥 **AI 검토** — AI 질문에 답하며 설계도 다듬기
 4. 🎨 **Canva AI로 구현** — 설계서 붙여넣기 → 미리보기 확인 → 대화로 고치기
-5. ✅ **제출** — 게시 링크 · HTML 코드 · 채팅 기록 전체 → 감독 선생님 검사`,
+5. ✅ **제출** — HTML 코드 전체 · 채팅 기록 전체 → 감독 선생님 검사`,
 
   `# 🎨 Canva AI 사용법
-- 구현 단계의 **초대 링크** → Microsoft로 계속하기 → 내 계정(test26학번@…)으로 로그인
+- **canva.com/abc** 접속 → 구현 단계 화면에 나온 **사용자 이름·임시 비밀번호**로 로그인 → 새 비밀번호 설정
 - Canva AI에서 **코드(Code)** 로 만들기 → 「세 파일 한 번에 복사」 내용을 붙여넣어 보내기
 - 미리보기를 직접 눌러 확인하고, **작게·하나씩** 고쳐 달라고 요청해요.
 - 왜 그렇게 고쳤는지가 **채팅 기록**에 남아요 → 심사 30점(AI 협업 과정)
-- 완성하면 **게시(공유) 링크 · 코드 전체 · 채팅창 전체**를 복사해 제출해요.`,
+- 완성하면 **코드 전체 · 채팅창 전체**를 복사해 제출해요. (게시 링크는 없어요)`,
 
   `# 📊 심사 기준 (100점)
 - 문제 정의 20 · 기획 및 설계 20 · **AI 협업 과정 30** · 사용자 중심 구현 20 · 디지털·AI 윤리 10

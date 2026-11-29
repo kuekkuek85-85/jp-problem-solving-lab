@@ -1,5 +1,6 @@
 "use client";
 
+import { isContestLab } from "@/lib/constants";
 import { useEffect, useRef, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
@@ -268,7 +269,8 @@ function ReviseStage({
         </div>
       </Card>
 
-      {prd.oneLiner.trim() && (
+      {/* 교내 대회는 학생 수준을 고려해 플로우·스키마·태스크를 숨긴다 */}
+      {!isContestLab(sessionCode) && prd.oneLiner.trim() && (
         <div className="mt-4">
           <DesignDiagrams sessionCode={sessionCode} studentId={student.studentId} project={project} />
         </div>

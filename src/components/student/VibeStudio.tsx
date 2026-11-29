@@ -42,6 +42,9 @@ export function VibeStudio({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const listEndRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  // 미리보기(지금 보는 버전)에서 난 앱 오류 — 학생이 '오류 고치기' 요청을 쓸 수 있게 보여준다.
+  const [previewErrors, setPreviewErrors] = useState<string[]>([]);
 
   const projRef = projectPath(sessionCode, student.studentId, project.id);
 
@@ -72,6 +75,29 @@ export function VibeStudio({
   const currentId = project.vibeCurrentId ?? null;
   const shown = logs.find((l) => l.id === (selectedId ?? currentId)) ?? logs[logs.length - 1] ?? null;
   const shownHtml = shown?.html ?? "";
+
+  // 미리보기 iframe이 보내는 오류 메시지를 받는다(지금 보는 미리보기에서 온 것만).
+  useEffect(() => {
+    function onMessage(e: MessageEvent) {
+      if (e.source !== frameRef.current?.contentWindow) return;
+      const d = e.data as { type?: string; message?: string } | null;
+      if (d?.type !== "jp-preview-error" || !d.message) return;
+      setPreviewErrors((prev) => (prev.includes(d.message!) || prev.length >= 5 ? prev : [...prev, d.message!]));
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  // 보는 버전이 바뀌면 오류 목록을 비운다.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 버전 전환 시 이전 미리보기 오류 초기화
+    setPreviewErrors([]);
+  }, [shown?.id]);
+
+  function writeFixPrompt() {
+    setPrompt(
+      `미리보기에서 이런 오류가 났어: "${previewErrors[0]}". 다른 기능과 화면은 그대로 두고 이 오류만 고쳐줘. 무엇이 원인이었는지도 쉽게 알려줘.`
+    );
+  }
   const a11y = useMemo(() => (shownHtml ? quickA11yCheck(shownHtml) : []), [shownHtml]);
   const remaining = left ?? Math.max(0, CONTEST_AI_PER_STUDENT - (project.vibeCount ?? logs.length));
 
@@ -270,6 +296,7 @@ export function VibeStudio({
             </div>
             {shown?.html ? (
               <iframe
+                ref={frameRef}
                 key={shown.id}
                 title="미리보기"
                 srcDoc={withPreviewShims(shown.html)}
@@ -281,7 +308,21 @@ export function VibeStudio({
                 첫 요청을 보내면 여기에 화면이 나타나요.
               </div>
             )}
-            {a11y.length > 0 && (
+            {previewErrors.length > 0 && (
+              <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                <p className="font-bold">⚠️ 미리보기에서 앱 오류가 났어요 ({previewErrors.length})</p>
+                <ul className="mt-1 list-inside list-disc">
+                  {previewErrors.map((m) => (
+                    <li key={m} className="break-all">{m}</li>
+                  ))}
+                </ul>
+                <button onClick={writeFixPrompt} className="mt-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold text-white">
+                  🛠 오류 고치기 요청 쓰기
+                </button>
+                <span className="ml-2 text-[11px] text-red-500">요청 칸에 채워져요. 확인하고 직접 보내세요.</span>
+              </div>
+            )}
+                        {a11y.length > 0 && (
               <details className="mt-2 rounded-lg bg-slate-50 p-2 text-xs" open>
                 <summary className="cursor-pointer font-bold text-slate-600">
                   ♿ 간이 접근성 점검 ({a11y.filter((i) => i.ok).length}/{a11y.length}) — 자동 점검은 참고용, 직접 써 보며 확인해요

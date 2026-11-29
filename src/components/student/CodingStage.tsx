@@ -47,17 +47,19 @@ export function CodingStage({
   // 대회는 가치관·설계서 탭 없이 "프롬프트 하나(설계서 + 구현 지시)"만.
   const [tab, setTab] = useState<TabKey>(contest ? "prompt" : "agents");
   // 러버블은 앱(멀티파일) 구조라 '편하게 구현 + 제출용 HTML 별도'(app)를, 그 외는 '단일 통합 HTML'(single)을 기본값으로.
-  const [promptMode, setPromptMode] = useState<PromptMode>(appLike ? "app" : "single");
+  // 학부모 연수(ChatGPT 사이트)는 '하나의 통합 HTML' + '태스크마다 멈추고 확인'으로 고정(선택 UI 없음).
+  const fixedPrompt = chatgptSite;
+  const [promptMode, setPromptMode] = useState<PromptMode>(appLike && !fixedPrompt ? "app" : "single");
 
   // 세 파일 내용(편집 가능). 설계 데이터로부터 최초 1회 생성.
   const [agentsText, setAgentsText] = useState(() => buildAgentsMd(student));
   const [specText, setSpecText] = useState(() => buildSpecMd(project, { simple: contest }));
   // 진행 방식: 러버블은 태스크마다 멈추고 확인(stepwise), 그 외(시간이 짧은 연수 등)는 한 번에 구현 후 태스크별 점검 보고(oneshot).
-  const [pace, setPace] = useState<PromptPace>(lovable ? "stepwise" : "oneshot");
+  const [pace, setPace] = useState<PromptPace>(lovable || fixedPrompt ? "stepwise" : "oneshot");
   // 디자인 시스템을 미리 불러온 경우에만 [디자인] 지시를 넣는다.
   const [useDesignSystem, setUseDesignSystem] = useState(false);
   const [promptText, setPromptText] = useState(() =>
-    contest ? buildContestPrompt(project) : buildCodingPrompt(project, appLike ? "app" : "single", { pace: lovable ? "stepwise" : "oneshot", useDesignSystem: false })
+    contest ? buildContestPrompt(project) : buildCodingPrompt(project, appLike && !fixedPrompt ? "app" : "single", { pace: lovable || fixedPrompt ? "stepwise" : "oneshot", useDesignSystem: false })
   );
 
   const [copied, setCopied] = useState(false);
@@ -254,7 +256,7 @@ export function CodingStage({
         {tab === "spec" && (
           <p className="mb-2 text-xs text-slate-500">의뢰 분석 + 설계도 + 수용 기준 + 플로우 다이어그램을 한 파일로 모았어요.</p>
         )}
-        {tab === "prompt" && !contest && (
+        {tab === "prompt" && !contest && !fixedPrompt && (
           <div className="mb-2">
             <p className="mb-1.5 text-xs text-slate-500">두 파일을 어떤 방식으로 구현할지 선택하세요. (텍스트는 자유롭게 수정 가능)</p>
             <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-xs">
@@ -340,7 +342,7 @@ export function CodingStage({
           )}
         </p>
 
-        {tab === "prompt" && !contest && (
+        {tab === "prompt" && !contest && !fixedPrompt && (
           <details className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-3">
             <summary className="cursor-pointer text-sm font-black text-violet-800">
               🎨 (선택) 구현 전에 디자인 시스템 먼저 입히기

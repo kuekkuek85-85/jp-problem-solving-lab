@@ -42,9 +42,8 @@ ${coreS}
     .filter(Boolean)
     .map((s) => `- [ ] ${s}`)
     .join("\n") || "- (미작성)";
-  const flow = flowMermaid?.trim()
-    ? "```mermaid\n" + flowMermaid.trim() + "\n```"
-    : "_(아직 생성 안 됨 — 설계 단계에서 '플로우 다이어그램'을 생성하세요)_";
+  // 플로우를 만들지 않았으면(학부모 연수처럼 숨긴 경우 포함) 섹션 자체를 뺀다.
+  const flowSection = flowMermaid?.trim() ? "\n\n## 3. 플로우 다이어그램\n```mermaid\n" + flowMermaid.trim() + "\n```" : "";
   const schemaSection = project.schemaMermaid?.trim()
     ? `\n\n## 4. 데이터 스키마 (DB 설계)\n\`\`\`mermaid\n${project.schemaMermaid.trim()}\n\`\`\``
     : "";
@@ -84,10 +83,7 @@ ${accept}
 ### 지켜야 할 것 (윤리)
 - 🔒 개인정보: ${prd.ethicsCheck?.privacy.note || "-"}
 - ©️ 저작권: ${prd.ethicsCheck?.copyright.note || "-"}
-- 🤝 공정성: ${prd.ethicsCheck?.fairness.note || "-"}
-
-## 3. 플로우 다이어그램
-${flow}${schemaSection}${taskSection}
+- 🤝 공정성: ${prd.ethicsCheck?.fairness.note || "-"}${flowSection}${schemaSection}${taskSection}
 `;
 }
 

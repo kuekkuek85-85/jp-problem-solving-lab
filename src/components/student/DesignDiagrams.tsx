@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ProjectDoc } from "@/lib/types";
+import { isParentLab } from "@/lib/constants";
 import { FlowDiagram } from "./FlowDiagram";
 import { SchemaDiagram } from "./SchemaDiagram";
 import { TaskPlan } from "./TaskPlan";
@@ -24,12 +25,14 @@ export function DesignDiagrams({
   studentId: string;
   project: ProjectDoc;
 }) {
-  const [tab, setTab] = useState<DesignTab>("flow");
+  // 학부모 연수: 플로우·스키마는 어려워 숨기고 태스크만(태스크마다 멈추고 확인하는 구현 방식에 필요).
+  const tabs = isParentLab(sessionCode) ? TABS.filter((t) => t.key === "tasks") : TABS;
+  const [tab, setTab] = useState<DesignTab>(tabs[0].key);
 
   return (
     <div>
-      <div className="mb-2 flex gap-1 rounded-xl bg-slate-100 p-1">
-        {TABS.map((t) => (
+      <div className={`mb-2 flex gap-1 rounded-xl bg-slate-100 p-1 ${tabs.length === 1 ? "hidden" : ""}`}>
+        {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}

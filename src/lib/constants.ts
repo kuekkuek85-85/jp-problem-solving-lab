@@ -840,6 +840,7 @@ export function seedSlidesForLab(sessionCode: string) {
 }
 
 // 플로우·스키마·태스크 설계 도구를 숨길 세션(대회 학생·학부모 연수: 수준상 어려움)
+// 학부모 연수는 태스크만 다시 노출(DesignDiagrams 안에서 플로우·스키마 탭을 숨김).
 export function hidesDesignDiagrams(sessionCode: string): boolean {
-  return isContestLab(sessionCode) || isParentLab(sessionCode);
+  return isContestLab(sessionCode);
 }

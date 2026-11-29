@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { arrayRemove, arrayUnion, doc, increment, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { projectPath, requestPath, studentPath, submissionPath } from "@/lib/paths";
@@ -9,7 +9,7 @@ import { Button, Card, Input, Textarea } from "@/components/ui";
 import { HtmlArtifactButton } from "@/components/HtmlArtifact";
 import { AcceptanceChecklist } from "./AcceptanceChecklist";
 import { MAX_INLINE_HTML_BYTES, MAX_UPLOAD_BYTES, isHtmlFile, uploadSubmissionFile } from "@/lib/upload";
-import { contestUsesStudio, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
+import { CHAT_LOG_MAX_CHARS, contestUsesStudio, isContestLab, isTrainingLab, trainingTrack } from "@/lib/constants";
 import { StampCelebration } from "./StampCelebration";
 
 export function SubmitStage({
@@ -51,8 +51,39 @@ export function SubmitStage({
   const studio = contestUsesStudio(sessionCode);
   const canva = contest && !studio;
   // Firestore 문서 1MB 제한 — HTML + 채팅 기록 합계가 너무 크면 제출 전에 막는다.
-  const payloadBytes = canva ? new Blob([html, chatLog]).size : 0;
-  const tooBig = payloadBytes > 850_000;
+  // HTML은 작품 문서에 들어가므로 1MB 문서 제한 안쪽으로. 채팅 기록은 따로 조각 저장(최대 약 100만 자).
+  const tooBig = canva && new Blob([html]).size > 850_000;
+  const chatTooLong = canva && chatLog.length > CHAT_LOG_MAX_CHARS;
+  const chatLogLength = chatLog.trim().length;
+  // 수정 모드: 분리 저장된 채팅 기록을 불러와 채운다.
+  useEffect(() => {
+    if (!canva || chatLog || !project.submission.chatLogLength) return;
+    fetch("/api/contest/chat-log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "load", sessionCode, studentId: student.studentId, projectId: project.id }),
+    })
+      .then((r) => r.json())
+      .then((d) => d.ok && d.chatLog && setChatLog(d.chatLog))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function saveChatLogFirst(): Promise<boolean> {
+    if (!canva) return true;
+    try {
+      const res = await fetch("/api/contest/chat-log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save", sessionCode, studentId: student.studentId, projectId: project.id, chatLog: chatLog.trim() }),
+      });
+      const d = await res.json().catch(() => ({ ok: false, error: "응답 오류" }));
+      if (!d.ok) alert(d.error ?? "채팅 기록을 저장하지 못했어요. 다시 시도해 주세요.");
+      return !!d.ok;
+    } catch {
+      alert("채팅 기록을 저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+      return false;
+    }
+  }
   // 링크+HTML을 함께 저장하는 방식(연수·대회). 학생 수업은 링크/파일 중 하나.
   const both = training || contest;
   const lovable = training && trainingTrack(sessionCode) === "lovable";
@@ -61,7 +92,7 @@ export function SubmitStage({
   const htmlRequired = training && !chatgptSite; // 교사 연수는 발표자료 퀄리티를 위해 HTML 필수
   const artifactReady = mode === "url" ? !!url.trim() : !!html.trim() || !!fileUrl.trim();
   const complete = canva
-    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !uploading
+    ? !!html.trim() && !!chatLog.trim() && !!oneLiner.trim() && !tooBig && !chatTooLong && !uploading
     : contest
     ? !!html.trim() && !!oneLiner.trim() && !!sources.trim() && !!reviewNote.trim() && !uploading
     : training
@@ -120,6 +151,7 @@ export function SubmitStage({
     if (!complete || saving) return;
     setSaving(true);
     try {
+      if (!(await saveChatLogFirst())) return;
       const now = Date.now();
       const submittedHtml = both ? (html || null) : mode === "file" && html ? html : null;
       const submittedUrl = both ? url.trim() : mode === "url" ? url.trim() : submittedHtml ? "" : fileUrl.trim();
@@ -134,12 +166,12 @@ export function SubmitStage({
           etc: project.submission.etc ?? null,
           slidesHtml: project.submission.slidesHtml ?? null,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
         },
       });
       await setDoc(
         doc(db, submissionPath(sessionCode, project.id)),
-        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}) },
+        { url: submittedUrl, html: submittedHtml, htmlFileName: submittedFileName, oneLiner, acceptanceCriteria: project.prd.acceptanceCriteria ?? null, submittedAt: now, ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}) },
         { merge: true }
       );
       onDone?.();
@@ -155,6 +187,11 @@ export function SubmitStage({
     setPhase("해결안을 저장하고 있어요...");
     let timer: ReturnType<typeof setInterval> | null = null;
     try {
+      if (canva) {
+        setPhase("채팅 기록을 저장하고 있어요...");
+        if (!(await saveChatLogFirst())) return;
+        setPhase("해결안을 저장하고 있어요...");
+      }
       const now = Date.now();
       // 교사 연수: 링크 + HTML 둘 다 저장. 학생: 토글(url 또는 파일) 중 하나.
       const submittedHtml = both ? (html || null) : mode === "file" && html ? html : null;
@@ -171,7 +208,7 @@ export function SubmitStage({
           oneLiner,
           slidesHtml: priorSlidesHtml,
           submittedAt: now,
-          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
+          ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
         },
         currentStep: "done",
         completedAt: now,
@@ -193,7 +230,7 @@ export function SubmitStage({
         html: submittedHtml,
         htmlFileName: submittedFileName,
         acceptanceCriteria: project.prd.acceptanceCriteria ?? null,
-        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: chatLog.trim() } : {}) } : {}),
+        ...(contest ? { sources: sources.trim(), reviewNote: reviewNote.trim(), vibeCount: project.vibeCount ?? 0, ...(canva ? { chatLog: null, chatLogLength } : {}) } : {}),
         slidesHtml: priorSlidesHtml,
         badges: student.badges,
         submittedAt: now,
@@ -339,10 +376,13 @@ export function SubmitStage({
                   placeholder={"Canva AI 채팅창의 처음부터 끝까지를 모두 선택해 복사(Ctrl+A → Ctrl+C)한 뒤 붙여넣으세요.\n내가 보낸 요청과 AI의 답이 모두 들어가야 해요. (심사 ‘AI 협업 과정’ 자료)"}
                   className="text-xs"
                 />
-                <p className="mt-1 text-[11px] text-slate-400">{chatLog.trim() ? `${chatLog.trim().length.toLocaleString()}자` : "아직 비어 있어요"}</p>
+                <p className="mt-1 text-[11px] text-slate-400">{chatLogLength ? `${chatLogLength.toLocaleString()}자 / 최대 ${CHAT_LOG_MAX_CHARS.toLocaleString()}자` : "아직 비어 있어요"}</p>
                 {tooBig && (
+                  <p className="mt-1 text-xs font-bold text-red-600">HTML 코드가 너무 커요(약 850KB 초과). 감독 선생님께 알려 주세요.</p>
+                )}
+                {chatTooLong && (
                   <p className="mt-1 text-xs font-bold text-red-600">
-                    코드와 채팅 기록이 너무 길어요. 채팅 기록에서 AI가 보여준 코드 부분만 지우고(요청·설명은 남기기) 다시 붙여넣어 주세요.
+                    채팅 기록이 너무 길어요(최대 {CHAT_LOG_MAX_CHARS.toLocaleString()}자). AI가 보여준 코드 부분만 지우고(요청·설명은 남기기) 다시 붙여넣어 주세요.
                   </p>
                 )}
               </div>

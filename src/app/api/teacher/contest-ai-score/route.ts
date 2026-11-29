@@ -4,6 +4,7 @@ import { checkTeacherPin } from "../../_lib/auth";
 import { CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
 import { generateJson } from "@/lib/gemini";
 import { stripMarkdown } from "@/lib/plain-text";
+import { loadChatLog } from "@/lib/chat-log-store";
 import type { ProjectDoc, VibeLogDoc } from "@/lib/types";
 
 // 대회 심사 'AI 1차 채점' — 심사 기준별 상/중/하 제안과 근거. 최종 점수는 심사위원(사람)이 정한다.
@@ -43,6 +44,9 @@ export async function POST(req: Request) {
     const p = pSnap.data() as ProjectDoc | undefined;
     if (!p) return NextResponse.json({ ok: false, error: "작품을 찾을 수 없어요." }, { status: 404 });
     const logs = logSnap.docs.map((d) => d.data() as VibeLogDoc);
+    // 채팅 기록은 분리 저장소에서(없으면 예전 방식 필드). 너무 길면 앞부분·뒷부분을 함께 본다.
+    const chat = (await loadChatLog(db, sessionCode, projectId)) ?? p.submission?.chatLog ?? null;
+    const chatExcerpt = chat && chat.length > 40000 ? `${chat.slice(0, 28000)}\n…(중략 ${chat.length - 40000}자)…\n${chat.slice(-12000)}` : chat;
 
     const a = p.analyze;
     const prd = p.prd;
@@ -52,8 +56,8 @@ export async function POST(req: Request) {
       `[수용 기준] ${(prd.acceptanceCriteria ?? "").replace(/\n/g, " / ") || "-"}`,
       `[윤리 체크] 개인정보=${prd.ethicsCheck?.privacy?.note || "-"} / 저작권=${prd.ethicsCheck?.copyright?.note || "-"} / 공정성=${prd.ethicsCheck?.fairness?.note || "-"}`,
       `[AI 검토 Q&A] ${(p.grillme?.questions ?? []).map((q, i) => `Q:${q.text} A:${p.grillme.answers[i] ?? "-"}`).join(" | ") || "-"}`,
-      ...(p.submission?.chatLog
-        ? [`[Canva AI 채팅 기록(학생 요청과 AI 답, 발췌)]\n${String(p.submission.chatLog).slice(0, 24000)}`]
+      ...(chatExcerpt
+        ? [`[Canva AI 채팅 기록(학생 요청과 AI 답${chat && chat.length > 40000 ? ", 발췌" : ""})]\n${chatExcerpt}`]
         : [`[스튜디오 요청 ${logs.length}회]`]),
       ...logs.map((l) => `- ${l.n}. 요청: ${l.prompt.slice(0, 400)}\n  학생 검토 메모: ${l.review?.trim() ? l.review.slice(0, 400) : "(없음)"}`),
       `[출처] ${p.submission?.sources || "-"}`,

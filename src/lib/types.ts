@@ -195,7 +195,8 @@ export interface SubmissionData {
   submittedAt: number | null;
   sources?: string | null; // 대회: 참고 자료·출처(디지털·AI 윤리 심사)
   reviewNote?: string | null; // 대회: AI 결과를 검토·개선한 내용 요약
-  chatLog?: string | null; // 대회(Canva AI): 채팅창 전체를 복사한 기록
+  chatLog?: string | null; // 대회(Canva AI): (예전 방식) 채팅 기록 — 지금은 chatLogs 저장소에 분리 저장
+  chatLogLength?: number | null; // 대회(Canva AI): 채팅 기록 글자 수(본문은 서버 전용 chatLogs)
 }
 
 export interface DeepDiveData {
@@ -283,7 +284,8 @@ export interface SubmissionSummaryDoc {
   acceptanceCriteria?: string | null; // 설계 단계에서 정한 수용 기준(동료·강사 2차 검토용)
   sources?: string | null; // 대회: 참고 자료·출처
   reviewNote?: string | null; // 대회: 검토·개선 요약
-  chatLog?: string | null; // 대회(Canva AI): 채팅 기록
+  chatLog?: string | null; // 대회(Canva AI): (예전 방식) 채팅 기록
+  chatLogLength?: number | null; // 대회(Canva AI): 채팅 기록 글자 수
   vibeCount?: number | null; // 대회: 스튜디오 요청 횟수
   slidesHtml: string | null;
   badges: Badge[];

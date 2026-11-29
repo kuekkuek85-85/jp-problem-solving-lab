@@ -315,7 +315,7 @@ export function JudgingPanel({
                     <span className="text-[11px] font-bold">{mine ? <span className="text-emerald-600">✅ {mine.total}</span> : <span className="text-slate-300">미심사</span>}</span>
                   </div>
                   <p className="truncate text-xs text-slate-500">{s.oneLiner}</p>
-                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · {s.chatLog ? `채팅 기록 ${s.chatLog.length.toLocaleString()}자` : `AI 요청 ${s.vibeCount ?? 0}회`}{aiScores[s.projectId] ? " · 🤖1차" : ""}</p>
+                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · {s.chatLogLength || s.chatLog ? `채팅 기록 ${(s.chatLogLength ?? s.chatLog?.length ?? 0).toLocaleString()}자` : `AI 요청 ${s.vibeCount ?? 0}회`}{aiScores[s.projectId] ? " · 🤖1차" : ""}</p>
                 </button>
               );
             })}
@@ -361,6 +361,7 @@ function EntryDetail({
 }) {
   const [project, setProject] = useState<ProjectDoc | null>(null);
   const [logs, setLogs] = useState<VibeLogDoc[]>([]);
+  const [chatLog, setChatLog] = useState<string | null>(null);
   const [levels, setLevels] = useState<Record<string, Level | undefined>>(myScore?.levels ?? {});
   const [comment, setComment] = useState(myScore?.comment ?? "");
   const [saving, setSaving] = useState(false);
@@ -373,6 +374,7 @@ function EntryDetail({
       if (d.ok) {
         setProject(d.project as ProjectDoc);
         setLogs(d.logs as VibeLogDoc[]);
+        setChatLog((d.chatLog as string | null) ?? null);
       }
     });
   }, [sessionCode, pin, sub.studentId, sub.projectId]);
@@ -489,10 +491,10 @@ function EntryDetail({
           )}
         </Card>
 
-        {project.submission?.chatLog ? (
+        {chatLog ? (
           <Card className="max-h-[70vh] overflow-y-auto text-sm">
-            <p className="mb-2 font-black">3. AI 협업 과정 — Canva AI 채팅 기록 ({project.submission.chatLog.length.toLocaleString()}자)</p>
-            <pre className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700">{project.submission.chatLog}</pre>
+            <p className="mb-2 font-black">3. AI 협업 과정 — Canva AI 채팅 기록 ({chatLog.length.toLocaleString()}자)</p>
+            <pre className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700">{chatLog}</pre>
           </Card>
         ) : (
         <Card className="max-h-[70vh] overflow-y-auto text-sm">

@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { checkTeacherPin } from "../../_lib/auth";
 import { CONTEST_JUDGES, CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
 import { pingProvider } from "@/lib/gemini";
+import { loadChatLog } from "@/lib/chat-log-store";
 
 // 대회 운영 액션(교사 PIN 필요): AI 긴급 중지/재개, AI 연결 테스트.
 export const maxDuration = 60;
@@ -77,9 +78,10 @@ export async function POST(req: Request) {
     const { projectId, studentId } = body;
     if (!projectId || !studentId) return NextResponse.json({ ok: false, error: "작품 정보가 필요합니다." }, { status: 400 });
     const ref = db.doc(`sessions/${sessionCode}/students/${studentId}/projects/${projectId}`);
-    const [p, logs] = await Promise.all([ref.get(), ref.collection("vibeLog").orderBy("n", "asc").get()]);
+    const [p, logs, chatLog] = await Promise.all([ref.get(), ref.collection("vibeLog").orderBy("n", "asc").get(), loadChatLog(db, sessionCode, projectId)]);
     if (!p.exists) return NextResponse.json({ ok: false, error: "작품을 찾을 수 없어요." }, { status: 404 });
-    return NextResponse.json({ ok: true, project: p.data(), logs: logs.docs.map((d) => ({ ...d.data(), id: d.id })) });
+    const legacy = (p.data()?.submission?.chatLog as string | undefined) ?? null;
+    return NextResponse.json({ ok: true, project: p.data(), logs: logs.docs.map((d) => ({ ...d.data(), id: d.id })), chatLog: chatLog ?? legacy });
   }
   return NextResponse.json({ ok: false, error: "알 수 없는 동작입니다." }, { status: 400 });
 }

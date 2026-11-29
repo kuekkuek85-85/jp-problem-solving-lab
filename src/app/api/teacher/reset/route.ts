@@ -7,7 +7,7 @@ import { LAB_ID, isContestLab, isTrainingLab } from "@/lib/constants";
 // 요청한 연구소(sessionCode)의 활동 데이터(참가자·프로젝트·제출물·반응·성찰·도움요청·발표상태)만 지우고,
 // 공식 의뢰와 브리핑 슬라이드는 유지한 채 세션 상태를 초기(board)로 되돌린다.
 // ⚠️ 반드시 body.sessionCode의 연구소만 대상으로 한다(다른 기수·학생용 보호).
-const ACTIVITY_COLLECTIONS = ["students", "submissions", "reactions", "reflections", "helpRequests", "meta", "aiUsage", "scores", "aiScores"] as const;
+const ACTIVITY_COLLECTIONS = ["students", "submissions", "reactions", "reflections", "helpRequests", "meta", "aiUsage", "scores", "aiScores", "chatLogs"] as const;
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));

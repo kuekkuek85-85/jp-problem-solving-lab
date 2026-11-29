@@ -43,6 +43,8 @@ export const CONTEST_LABEL = "2026 인공지능 프로그래밍 대회 (11/30)";
 export const CONTEST_USE_VIBE_STUDIO = false;
 // Canva 학급 임시 계정 로그인 주소. 계정(학번별 사용자 이름·임시 비밀번호)은 교사가 대시보드에서 등록 → DB에만 저장.
 export const CONTEST_CANVA_LOGIN_URL = "https://canva.com/abc";
+// Canva AI 채팅 기록 최대 글자 수(작품 문서와 분리해 조각 저장 — 약 100만 자).
+export const CHAT_LOG_MAX_CHARS = 1_000_000;
 export const contestUsesStudio = (sessionCode: string) => isContestLab(sessionCode) && CONTEST_USE_VIBE_STUDIO;
 // 같은 날(11/30) 대회(15~17시)와 학부모 연수(19~21시)가 이어지므로 기본 화면을 시각으로 나눈다.
 // - 이 시각 전: 로그인 기본 탭 '🏆 대회 참가', 교사 대시보드 기본 모드 '🏆 대회'

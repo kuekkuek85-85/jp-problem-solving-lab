@@ -374,7 +374,7 @@ export function SubmitStage({
                   rows={6}
                   value={chatLog}
                   onChange={(e) => setChatLog(e.target.value)}
-                  placeholder={"Canva AI 채팅창의 처음부터 끝까지를 모두 선택해 복사(Ctrl+A → Ctrl+C)한 뒤 붙여넣으세요.\n내가 보낸 요청과 AI의 답이 모두 들어가야 해요. (심사 ‘AI 협업 과정’ 자료)"}
+                  placeholder={"Canva AI 채팅창의 처음부터 끝까지를 모두 선택해 복사(Ctrl+A → Ctrl+C)한 뒤 붙여넣으세요.\n내가 보낸 요청과 AI의 답이 모두 들어가야 해요. 대화창을 여러 개 썼다면 차례대로 모두 이어 붙여 주세요. (심사 ‘AI 협업 과정’ 자료)"}
                   className="text-xs"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">{chatLogLength ? `${chatLogLength.toLocaleString()}자 / 최대 ${CHAT_LOG_MAX_CHARS.toLocaleString()}자` : "아직 비어 있어요"}</p>

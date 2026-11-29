@@ -189,6 +189,22 @@ export function CodingStage({
               <b>4. 제출 준비</b> — 완성되면 ① <b>코드 전체</b>와 ② <b>Canva AI 채팅창 전체</b>를 복사해 제출 단계에 붙여넣어요. (게시 링크는 필요 없어요)
             </li>
           </ol>
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-slate-700">
+            <p className="mb-1.5 font-black text-amber-800">⚠️ 주의사항</p>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                실제로 <b>구현이 불가능한 기능</b>(센서, 외부 서비스 연결 등)은 <b>시뮬레이션</b>으로 만들어 달라고 하세요. (예시 데이터로 동작하는 모습 보여주기)
+              </li>
+              <li>
+                <b>대화창이 너무 길어지면</b>: 지금 코드를 전체 복사 → <b>새 대화창</b>을 열고 붙여넣은 뒤,
+                <span className="mx-1 rounded bg-white px-1.5 py-0.5 font-bold text-slate-900">&quot;이 코드를 기반으로 웹 사이트를 제작해줘.&quot;</span>
+                로 시작해서 다시 진행하세요. (앞 대화창의 채팅 기록도 제출해야 하니 따로 복사해 두세요)
+              </li>
+              <li>
+                <b>데이터를 저장해야 할 때</b>는 <b>Canva 시트</b>를 활용해서 저장해 달라고 하세요.
+              </li>
+            </ul>
+          </div>
         </Card>
       )}
       <Card>
@@ -361,9 +377,11 @@ export function CodingStage({
           </Button>
         ) : (
           <>
-            <Card className="bg-emerald-50 border-emerald-200 text-center text-sm font-bold text-emerald-700">
-              1차 완성 체크됐어요. 계속 다듬은 뒤 해결안을 제출해주세요!
-            </Card>
+            {!contest && (
+              <Card className="bg-emerald-50 border-emerald-200 text-center text-sm font-bold text-emerald-700">
+                1차 완성 체크됐어요. 계속 다듬은 뒤 해결안을 제출해주세요!
+              </Card>
+            )}
             <Button className="mt-3 w-full" onClick={goToSubmit}>
               다음 단계: 해결안 제출하기 →
             </Button>

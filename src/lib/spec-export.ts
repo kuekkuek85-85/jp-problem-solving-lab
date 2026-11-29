@@ -32,7 +32,7 @@ export function buildSpecMd(project: ProjectDoc, opts: { simple?: boolean } = {}
 ${coreS}
 - 있으면 좋은 기능: ${prd.niceToHave || "-"}
 - 화면 묘사: ${prd.screen || "-"}
-- 저장할 정보: ${prd.dataToStore || "-"} (추후 Canva 시트를 활용해서 저장 예정 — 지금은 화면 안에서만 동작해도 됨)
+- 저장할 정보: ${prd.dataToStore || "-"} (저장이 필요하면 Canva 시트를 활용해서 저장)
 `;
   }
   const core = prd.coreFeatures.filter(Boolean).map((f, i) => `  ${i + 1}. ${f}`).join("\n") || "  (미작성)";
@@ -114,7 +114,8 @@ export function buildContestPrompt(project: ProjectDoc): string {
 - '꼭 필요한 기능' 1순위부터 차례로 넣고, '화면 묘사'대로 화면을 구성해줘.
 - 하나의 HTML 파일로 동작하게 만들어줘. (CSS·JavaScript 포함)
 - 누구나 쉽게 쓸 수 있게: 큰 글자와 버튼, 충분한 색 대비, 쉬운 말.
-- 저장할 정보는 나중에 Canva 시트로 옮길 거라서, 지금은 화면 안에서만 동작해도 괜찮아.
+- 데이터를 저장해야 하면 **Canva 시트**를 활용해서 저장해줘.
+- 실제로 구현이 불가능한 기능(센서·외부 서비스 연결 등)은 **시뮬레이션**으로 만들어줘. (예시 데이터로 동작하는 모습을 보여주기)
 - 이름·전화번호 같은 개인정보는 넣지 마.
 - 다 만들면 무엇을 만들었는지, 내가 직접 확인해 볼 점은 무엇인지 쉽게 알려줘.`;
 }

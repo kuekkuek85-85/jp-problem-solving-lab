@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { CONTEST_JUDGES, CONTEST_RUBRIC } from "@/lib/constants";
+import { CONTEST_JUDGES, CONTEST_RUBRIC, CONTEST_USE_VIBE_STUDIO, SEED_REQUESTS_CONTEST, SEED_SLIDES_CONTEST } from "@/lib/constants";
 import { quickA11yCheck } from "@/lib/a11y-check";
 import type { ContestScoreDoc, ProjectDoc, RequestDoc, SessionDoc, StudentDoc, SubmissionSummaryDoc, VibeLogDoc } from "@/lib/types";
 import { Button, Card, Textarea } from "@/components/ui";
@@ -58,6 +58,40 @@ export function ContestControl({
   requests: RequestDoc[];
 }) {
   const [total, setTotal] = useState<AiTotal>({});
+
+  // 구현 도구를 Canva AI로 바꾼 뒤, 이미 저장된 대회 슬라이드·의뢰 문구에 남은 '스튜디오' 안내를 한 번 자동 교체한다.
+  // (교사 PIN으로 열린 대시보드에서만 실행 — 옛 문구가 있을 때만 쓰므로 반복 실행돼도 안전)
+  useEffect(() => {
+    if (CONTEST_USE_VIBE_STUDIO || !pin) return;
+    const STALE = /바이브 코딩 스튜디오|플랫폼 AI 스튜디오/;
+    // 슬라이드는 옛 문구가 든 장만 같은 순서의 기본 슬라이드로 바꾼다(직접 고친 다른 장은 그대로).
+    const SLIDE_STALE = /바이브 코딩 스튜디오|플랫폼 AI 스튜디오|자동으로 기록·제출돼요/;
+    const slides = session.slides ?? [];
+    if (slides.some((sl, i) => SLIDE_STALE.test(sl.markdown) && SEED_SLIDES_CONTEST[i])) {
+      const next = slides.map((sl, i) => (SLIDE_STALE.test(sl.markdown) && SEED_SLIDES_CONTEST[i] ? { ...sl, markdown: SEED_SLIDES_CONTEST[i] } : sl));
+      fetch("/api/teacher/lecture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionCode, pin, slides: next }),
+      }).catch(() => {});
+    }
+    const seed = SEED_REQUESTS_CONTEST[0];
+    for (const r of requests) {
+      if (r.source === "official" && STALE.test(r.summary)) {
+        fetch("/api/teacher/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionCode,
+            pin,
+            action: "update",
+            requestId: r.id,
+            summary: r.summary.replace("플랫폼 AI 스튜디오만 사용", "생성형 AI는 학급 Canva AI만 사용").replace(/바이브 코딩 스튜디오/g, "Canva AI") || seed.summary,
+          }),
+        }).catch(() => {});
+      }
+    }
+  }, [sessionCode, pin, session.slides, requests]);
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<string>("");
   const aiOn = session.aiEnabled !== false;

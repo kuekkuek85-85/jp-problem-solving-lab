@@ -241,9 +241,11 @@ function Dashboard({
           <TabButton active={tab === "requests"} onClick={() => setTab("requests")}>
             의뢰 관리
           </TabButton>
+          {mode !== "contest" && (
           <TabButton active={tab === "help"} onClick={() => setTab("help")}>
             Help Me 큐 {openHelpCount > 0 && <span className="ml-1 text-amber-600">{openHelpCount}</span>}
           </TabButton>
+          )}
           <TabButton active={tab === "slides"} onClick={() => setTab("slides")}>
             브리핑 슬라이드
           </TabButton>
@@ -309,7 +311,7 @@ function Dashboard({
           </div>
         )}
         {tab === "requests" && <RequestManager sessionCode={sessionCode} pin={pin} requests={requests} students={students} submissions={submissions} />}
-        {tab === "help" && <HelpQueue sessionCode={sessionCode} helpRequests={helpRequests} />}
+        {tab === "help" && mode !== "contest" && <HelpQueue sessionCode={sessionCode} helpRequests={helpRequests} />}
         {tab === "slides" && <SlidesPanel sessionCode={sessionCode} pin={pin} session={session} />}
         {tab === "present" && <PresentationControl sessionCode={sessionCode} presentation={presentation} />}
         {tab === "reflections" && <ReflectionsPanel sessionCode={sessionCode} reflections={reflections} students={students} />}

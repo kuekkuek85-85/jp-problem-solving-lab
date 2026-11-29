@@ -244,7 +244,8 @@ export default function StudentPage() {
         ))}
       {stage === "submit" && <SubmitStage sessionCode={sessionCode} student={student} project={project} />}
 
-      {LOOP_STAGES.includes(stage) && (
+      {/* 교내 대회: Help Me·동료 도와주기 없음(감독 교사가 직접 확인) */}
+      {!skipOnboarding && LOOP_STAGES.includes(stage) && (
         <HelpWidget
           sessionCode={sessionCode}
           studentId={studentId}
@@ -255,7 +256,7 @@ export default function StudentPage() {
         />
       )}
 
-      {isTrainingLab(sessionCode) && LOOP_STAGES.includes(stage) && (
+      {isTrainingLab(sessionCode) && !skipOnboarding && LOOP_STAGES.includes(stage) && (
         <PeerHelpWidget sessionCode={sessionCode} meStudentId={studentId} meName={student.name} helpRequests={helpRequests} />
       )}
     </div>

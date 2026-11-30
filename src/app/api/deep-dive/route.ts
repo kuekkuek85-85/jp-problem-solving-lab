@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { generateJson } from "@/lib/gemini";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 const SYSTEM_PROMPT = `너는 중학생 개발자에게 심화 도전 과제를 제안하는 코치야.
 완성된 웹사이트 설계도를 보고, 더 도전해볼 만한 개선 과제를 2~3개 제안해.
 예: 예약 중복 방지, 글자 크기 조절 접근성, 관리자 통계 화면처럼 구체적이고 실행 가능한 과제로.

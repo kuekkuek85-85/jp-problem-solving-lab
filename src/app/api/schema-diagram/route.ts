@@ -3,6 +3,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { generateText, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, PrdData } from "@/lib/types";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 // '저장할 정보'를 보고 데이터베이스 스키마(테이블/관계)를 Mermaid erDiagram으로 그린다.
 const SYSTEM_PROMPT = `너는 교사가 만들려는 웹앱의 '데이터 스키마(DB 설계)'를 Mermaid erDiagram으로 그려주는 도우미야.
 앱이 저장해야 하는 정보를 테이블(엔티티)과 관계로 깔끔하게 설계해줘.

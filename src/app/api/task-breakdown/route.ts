@@ -3,6 +3,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { generateJson, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, ImplTask, PrdData } from "@/lib/types";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 // 설계도를 분석해 '구현 태스크'로 쪼갠다. 한 번에 다 만들지 않고, 순서대로 하나씩 구현하도록.
 const SYSTEM_PROMPT = `너는 교사가 설계한 웹앱을 '바이브 코딩으로 한 단계씩 만들 수 있게' 구현 태스크로 쪼개주는 도우미야.
 한 번에 전부 만들지 말고, 작동하는 최소 기능(MVP)부터 쌓아 올리도록 순서를 정해.

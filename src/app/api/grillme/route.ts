@@ -4,6 +4,9 @@ import { generateJson, providerForLab } from "@/lib/gemini";
 import type { GrillmeQuestion, Level, PrdData } from "@/lib/types";
 import { isContestLab } from "@/lib/constants";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 const SYSTEM_PROMPT = `너는 중학생 웹사이트 설계도를 검토하는 친절하지만 날카로운 코치야.
 설계도의 허점을 찌르는 질문을 정확히 3~4개 만들어. 반드시 쉬운 한국어를 사용해.
 그 중 정확히 1개는 반드시 윤리 질문이어야 해(개인정보·저작권·공정성 중 설계도에서 가장 취약해 보이는 부분을 골라서).

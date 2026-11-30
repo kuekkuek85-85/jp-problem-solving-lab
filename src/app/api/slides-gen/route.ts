@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { generateText, providerForLab } from "@/lib/gemini";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 const SYSTEM_PROMPT = `너는 중학생·선생님의 발표 슬라이드를 만들어주는 디자이너야.
 설계도와 완성 소개를 바탕으로 4장짜리 발표 슬라이드를 HTML로 만들어.
 1장: 제목 슬라이드 — 산출물 제목을 가장 크게, 그 아래 한 줄 소개, 맨 아래 '발표자: __PRESENTER__'를 표시(__PRESENTER__ 글자는 바꾸지 말고 그대로 써). 표지답게 가운데 정렬로 시원하게.

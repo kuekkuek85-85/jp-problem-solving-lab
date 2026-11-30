@@ -6,6 +6,9 @@ import { checkTeacherPin } from "../../_lib/auth";
 import { LAB_ID, isParentLab, isTrainingLab } from "@/lib/constants";
 import type { HelpRequestDoc, ProjectDoc, ReflectionDoc, StudentDoc } from "@/lib/types";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 // 생기부(창의적 체험활동 동아리활동 특기사항 / 교과 세부능력 및 특기사항) 문구 초안 생성.
 // 학생의 활동 데이터를 서버에서 모아 '비식별' 상태로 Gemini에 전달하고, 교사가 검토·수정할 초안을 돌려준다.
 // 실명·학번은 프롬프트에 포함하지 않는다(개인정보처리방침 준수).

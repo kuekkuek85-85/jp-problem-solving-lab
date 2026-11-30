@@ -3,6 +3,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { generateText, providerForLab } from "@/lib/gemini";
 import type { AnalyzeData, PrdData } from "@/lib/types";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 // 기획서(의뢰 분석 + 설계도)를 보고 '사용자 흐름'을 보기 좋은 Mermaid flowchart로 그린다.
 const SYSTEM_PROMPT = `너는 교사가 만들려는 웹앱의 '사용자 흐름(플로우)'을 보기 좋은 Mermaid flowchart로 그려주는 도우미야.
 앱이 이미 만들어졌다고 가정하고, 사용자가 화면을 거치는 흐름을 역할별로 깔끔하게 그려.

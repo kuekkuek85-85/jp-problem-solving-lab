@@ -133,8 +133,8 @@ function hasKey(p: AiProvider) {
 async function callWithFallback(system: string, user: string, json: boolean, opts: AiCallOptions): Promise<AiTextResult> {
   const first: AiProvider = opts.provider ?? "gemini";
   const order: AiProvider[] = first === "openai" ? ["openai", "gemini"] : ["gemini", "openai"];
-  // 기본(gemini 우선) 호출은 기존 동작 그대로 Gemini만 쓴다 — OpenAI 크레딧은 명시적으로 요청한 곳(대회)에서만.
-  const candidates = first === "gemini" ? ["gemini" as AiProvider] : order;
+  // Gemini가 실패하면(과부하·한도 등) OpenAI로도 한 번 더 시도한다 — 수업·연수 중 AI 기능이 멈추지 않게.
+  const candidates = order;
   const available = candidates.filter(hasKey);
   if (available.length === 0) throw new Error("AI 키(OPENAI_API_KEY 또는 GEMINI_API_KEY)가 설정되지 않았습니다.");
   let lastErr: unknown = null;
@@ -155,7 +155,15 @@ async function callWithFallback(system: string, user: string, json: boolean, opt
 export async function generateJson<T>(systemPrompt: string, userPrompt: string, opts: AiCallOptions = {}): Promise<T> {
   const r = await callWithFallback(systemPrompt, userPrompt, true, opts);
   // 모델이 간혹 ```json 코드펜스로 감싸거나 앞뒤에 설명을 붙일 수 있어, JSON 본문만 안전하게 추출한다.
-  return JSON.parse(extractJson(r.text)) as T;
+  try {
+    return JSON.parse(extractJson(r.text)) as T;
+  } catch (e) {
+    // 응답이 잘렸거나 형식이 깨졌으면 다른 공급자로 한 번 더 시도한다.
+    console.error("[ai] JSON 해석 실패 → 다른 공급자로 재시도:", e instanceof Error ? e.message : e);
+    const other: AiProvider = (opts.provider ?? "gemini") === "openai" ? "gemini" : "openai";
+    const r2 = await callWithFallback(systemPrompt, userPrompt, true, { ...opts, provider: other });
+    return JSON.parse(extractJson(r2.text)) as T;
+  }
 }
 
 function extractJson(raw: string): string {
@@ -179,7 +187,8 @@ export async function generateTextWithMeta(systemPrompt: string, userPrompt: str
 
 // 연구소별 우선 공급자: 대회는 OpenAI 우선(실패 시 Gemini), 그 외는 기존대로 Gemini.
 export function providerForLab(sessionCode: string | undefined | null): AiProvider {
-  return sessionCode && sessionCode.startsWith("contest") ? "openai" : "gemini";
+  // 대회·학부모 연수(11/30)는 OpenAI 우선(실패 시 Gemini).
+  return sessionCode && (sessionCode.startsWith("contest") || sessionCode.startsWith("parent")) ? "openai" : "gemini";
 }
 
 // 연결 확인(교사 화면 「AI 연결 테스트」): 지정한 공급자 하나만, 전환 없이 짧게 호출해 본다.

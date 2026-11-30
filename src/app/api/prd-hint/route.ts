@@ -4,6 +4,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { generateText, providerForLab } from "@/lib/gemini";
 import { PRD_FIELDS } from "@/lib/constants";
 
+// AI 공급자 전환(Gemini ↔ OpenAI)까지 끝낼 수 있게 넉넉히.
+export const maxDuration = 120;
+
 const SYSTEM_PROMPT = `너는 중학생의 웹사이트 설계도 작성을 돕는 다정한 코치야.
 학생이 막힌 설계도 항목 하나에 대해 짧고 구체적인 힌트를 2~3문장으로 줘.
 정답을 그대로 써주지 말고, 학생이 자기 말로 채울 수 있도록 예시와 질문을 함께 제시해.

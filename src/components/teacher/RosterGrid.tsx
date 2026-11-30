@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { studentPath } from "@/lib/paths";
-import { isParentLab, isTrainingLab } from "@/lib/constants";
+import { isContestLab, isParentLab, isTrainingLab } from "@/lib/constants";
 import { useMyProjects, useSubmissions } from "@/lib/hooks";
 import { STAGE_LABELS, type HelpRequestDoc, type Level, type ProjectDoc, type ProjectStep, type StudentDoc } from "@/lib/types";
 import { Card, LevelBadge, TrafficDot } from "@/components/ui";
@@ -171,7 +171,7 @@ function StudentDetailModal({
           {allProjects.length === 0 ? (
             <p className="text-sm text-slate-400">아직 맡은 의뢰가 없어요.</p>
           ) : (
-            allProjects.map((p) => <ProjectProcess key={p.id} project={p} />)
+            allProjects.map((p) => <ProjectProcess key={p.id} sessionCode={sessionCode} studentId={student.studentId} project={p} />)
           )}
         </div>
 
@@ -336,7 +336,23 @@ function RecordDraft({ sessionCode, pin, studentId, sentAt }: { sessionCode: str
   );
 }
 
-function ProjectProcess({ project }: { project: ProjectDoc }) {
+function ProjectProcess({ sessionCode, studentId, project }: { sessionCode: string; studentId: string; project: ProjectDoc }) {
+  const contest = isContestLab(sessionCode);
+  const sub = project.submission ?? ({} as ProjectDoc["submission"]);
+  // 대회: 채팅 기록은 분리 저장소에 있으므로 펼칠 때 불러온다.
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatLog, setChatLog] = useState<string | null>(sub.chatLog ?? null);
+  useEffect(() => {
+    if (!chatOpen || chatLog || !sub.chatLogLength) return;
+    fetch("/api/contest/chat-log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "load", sessionCode, studentId, projectId: project.id }),
+    })
+      .then((r) => r.json())
+      .then((d) => setChatLog(d.ok ? d.chatLog ?? "" : `(불러오지 못했어요: ${d.error ?? "오류"})`))
+      .catch(() => setChatLog("(불러오지 못했어요)"));
+  }, [chatOpen, chatLog, sub.chatLogLength, sessionCode, studentId, project.id]);
   const a = project.analyze ?? ({} as ProjectDoc["analyze"]);
   const prd = project.prd ?? ({} as ProjectDoc["prd"]);
   const core = (prd.coreFeatures ?? []).filter(Boolean);
@@ -375,8 +391,8 @@ function ProjectProcess({ project }: { project: ProjectDoc }) {
           {prd.usersNote && <p>사용자: {prd.usersNote}</p>}
           {core.length > 0 && <p>핵심 기능: {core.join(" / ")}</p>}
           {prd.niceToHave && <p>있으면 좋은 기능: {prd.niceToHave}</p>}
-          <p>AI 기능: {prd.aiFeature?.needed === "yes" ? prd.aiFeature.description || "사용" : "불필요"}</p>
-          {prd.screen && <p>화면 구성: {prd.screen}</p>}
+          {!contest && <p>AI 기능: {prd.aiFeature?.needed === "yes" ? prd.aiFeature.description || "사용" : "불필요"}</p>}
+          {prd.screen && <p>{contest ? "화면 묘사" : "화면 구성"}: {prd.screen}</p>}
           {prd.dataToStore && <p>저장할 정보: {prd.dataToStore}</p>}
           {prd.successMetric && <p>성공 기준: {prd.successMetric}</p>}
           {ethics.length > 0 && <p>지켜야 할 것: {ethics.join(" · ")}</p>}
@@ -396,7 +412,7 @@ function ProjectProcess({ project }: { project: ProjectDoc }) {
           </Section>
         )}
 
-        {(project.submission.html || project.submission.url) && (
+        {(sub.html || sub.url || sub.chatLogLength || sub.chatLog || sub.reviewNote || sub.sources || sub.contestReview) && (
           <Section title="⑤ 제출된 산출물">
             <div className="flex flex-wrap items-center gap-3">
               {project.submission.html && (
@@ -416,6 +432,33 @@ function ProjectProcess({ project }: { project: ProjectDoc }) {
             {project.submission.oneLiner && <p>{project.submission.oneLiner}</p>}
             {project.submission.usage && <p>🕹️ 사용법: {project.submission.usage}</p>}
             {project.submission.etc && <p>기타: {project.submission.etc}</p>}
+            {sub.reviewNote && (
+              <p className="whitespace-pre-line">
+                <b>🔁 검토·개선 요약:</b> {sub.reviewNote}
+              </p>
+            )}
+            {sub.sources && (
+              <p className="whitespace-pre-line">
+                <b>📚 참고 자료·출처:</b> {sub.sources}
+              </p>
+            )}
+            {sub.contestReview && (
+              <p className="whitespace-pre-line">
+                <b>📝 오늘 대회 후기:</b> {sub.contestReview}
+              </p>
+            )}
+            {(sub.chatLogLength || sub.chatLog) && (
+              <div className="mt-1">
+                <button type="button" onClick={() => setChatOpen((v) => !v)} className="text-sm font-bold text-brand underline">
+                  💬 Canva AI 채팅 기록 {chatOpen ? "접기" : "펼치기"} ({(sub.chatLogLength ?? sub.chatLog?.length ?? 0).toLocaleString()}자)
+                </button>
+                {chatOpen && (
+                  <pre className="mt-1 max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-white p-2 font-sans text-xs leading-relaxed text-slate-700">
+                    {chatLog ?? "불러오는 중…"}
+                  </pre>
+                )}
+              </div>
+            )}
           </Section>
         )}
       </div>

@@ -66,6 +66,7 @@ export function CodingStage({
   const [copiedKey, setCopiedKey] = useState<"" | "user" | "pw">("");
   // Canva 임시 계정(교사가 등록한 명단에서 내 학번·이름으로 조회). undefined = 불러오는 중, null = 명단에 없음.
   const [canva, setCanva] = useState<{ username: string; password: string } | null | undefined>(contest ? undefined : null);
+  const [canvaReason, setCanvaReason] = useState("");
   useEffect(() => {
     if (!contest) return;
     let alive = true;
@@ -75,12 +76,22 @@ export function CodingStage({
       body: JSON.stringify({ sessionCode, studentId: student.studentId }),
     })
       .then((r) => r.json())
-      .then((d) => alive && setCanva(d.ok && d.found ? { username: d.username, password: d.password } : null))
+      .then((d) => {
+        if (!alive) return;
+        setCanva(d.ok && d.found ? { username: d.username, password: d.password } : null);
+        setCanvaReason(
+          d.reason === "name_mismatch"
+            ? `학번 ${d.no} 명단의 이름과 입장할 때 쓴 이름(${student.name})이 달라요.`
+            : d.reason === "no_account"
+            ? `학번 ${d.no}이(가) Canva 계정 명단에 없어요.`
+            : ""
+        );
+      })
       .catch(() => alive && setCanva(null));
     return () => {
       alive = false;
     };
-  }, [contest, sessionCode, student.studentId]);
+  }, [contest, sessionCode, student.studentId, student.name]);
 
   // Canva AI 채팅에는 파일 대신 한 번에 붙여넣기 — 세 파일을 하나로 묶어 복사.
   async function copyValue(key: "user" | "pw", value: string) {
@@ -160,7 +171,10 @@ export function CodingStage({
                 {canva === undefined ? (
                   <p className="text-xs text-slate-400">내 계정을 불러오는 중…</p>
                 ) : canva === null ? (
-                  <p className="text-xs font-bold text-amber-700">명단에서 내 계정을 찾지 못했어요. 감독 선생님께 손을 들어 알려 주세요.</p>
+                  <p className="text-xs font-bold text-amber-700">
+                    명단에서 내 계정을 찾지 못했어요. 감독 선생님께 손을 들어 알려 주세요.
+                    {canvaReason && <span className="mt-0.5 block font-normal text-slate-500">({canvaReason})</span>}
+                  </p>
                 ) : (
                   <>
                     {([

@@ -16,10 +16,13 @@ export async function POST(req: Request) {
     const db = getAdminDb();
     const st = (await db.doc(`sessions/${sessionCode}/students/${studentId}`).get()).data() as StudentDoc | undefined;
     const no = String(st?.studentNo ?? "").trim();
-    if (!st || !/^\d{5}$/.test(no)) return NextResponse.json({ ok: true, found: false });
+    // 못 찾은 이유(reason)를 함께 돌려줘 감독 교사가 바로 조치할 수 있게 한다(비밀번호는 맞을 때만).
+    if (!st || !/^\d{5}$/.test(no)) return NextResponse.json({ ok: true, found: false, reason: "no_student" });
     const acc = (await db.doc(`sessions/${sessionCode}/canvaAccounts/${no}`).get()).data();
-    const norm = (s: string) => s.replace(/\s+/g, "");
-    if (!acc || norm(String(acc.name)) !== norm(st.name)) return NextResponse.json({ ok: true, found: false });
+    // 이름 비교: 띄어쓰기 무시 + 한글 자모 조합 형태(NFC) 통일(일부 기기는 자모가 분리된 형태로 입력됨)
+    const norm = (s: string) => s.normalize("NFC").replace(/\s+/g, "");
+    if (!acc) return NextResponse.json({ ok: true, found: false, reason: "no_account", no });
+    if (norm(String(acc.name)) !== norm(st.name)) return NextResponse.json({ ok: true, found: false, reason: "name_mismatch", no });
     return NextResponse.json({ ok: true, found: true, username: acc.username, password: acc.password });
   } catch (e) {
     console.error("[canva-account] failed:", e);

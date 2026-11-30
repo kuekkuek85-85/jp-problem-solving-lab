@@ -80,7 +80,9 @@ export function CodingStage({
         if (!alive) return;
         setCanva(d.ok && d.found ? { username: d.username, password: d.password } : null);
         setCanvaReason(
-          d.reason === "name_mismatch"
+          d.found && d.noMismatch
+            ? `명단의 학번은 ${d.noMismatch}인데 ${student.studentNo || student.studentId}(으)로 입장했어요. 감독 선생님께 알려 주세요.`
+            : d.reason === "name_mismatch"
             ? `학번 ${d.no} 명단의 이름과 입장할 때 쓴 이름(${student.name})이 달라요.`
             : d.reason === "no_account"
             ? `학번 ${d.no}이(가) Canva 계정 명단에 없어요.`
@@ -189,6 +191,7 @@ export function CodingStage({
                         </button>
                       </div>
                     ))}
+                    {canvaReason && <p className="text-[11px] font-bold text-amber-700">⚠️ {canvaReason}</p>}
                     <p className="text-[11px] text-slate-400">새 비밀번호는 잊지 않게 꼭 기억해 두세요. 이미 바꿨다면 새 비밀번호로 로그인해요.</p>
                   </>
                 )}

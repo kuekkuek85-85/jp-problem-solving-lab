@@ -93,7 +93,7 @@ export function CodingStage({
     return () => {
       alive = false;
     };
-  }, [contest, sessionCode, student.studentId, student.name]);
+  }, [contest, sessionCode, student.studentId, student.name, student.studentNo]);
 
   // Canva AI 채팅에는 파일 대신 한 번에 붙여넣기 — 세 파일을 하나로 묶어 복사.
   async function copyValue(key: "user" | "pw", value: string) {

@@ -258,12 +258,28 @@ export function JudgingPanel({
   pin,
   submissions,
   students,
+  judgeOnly = false,
 }: {
   sessionCode: string;
   pin: string;
   submissions: SubmissionSummaryDoc[];
   students: StudentDoc[];
+  judgeOnly?: boolean; // 심사위원 링크(/judge)로 연 경우 — 링크 발급 UI 숨김
 }) {
+  // 교사: 다른 심사위원에게 보낼 '심사 전용 링크' 발급(PIN 없이 심사만 가능)
+  const [judgeLink, setJudgeLink] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
+  async function makeJudgeLink(renew = false) {
+    if (renew && !confirm("새 링크를 만들면 예전 링크는 더 이상 쓸 수 없어요. 계속할까요?")) return;
+    const d = await contestApi(sessionCode, pin, { action: "judgeLink", renew });
+    if (d.ok) setJudgeLink(`${window.location.origin}/judge?code=${d.token}`);
+    else alert(d.error ?? "링크를 만들지 못했어요.");
+  }
+  async function copyJudgeLink() {
+    await navigator.clipboard.writeText(judgeLink);
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 2000);
+  }
   const [judge, setJudgeState] = useState<string>(() => {
     try {
       return localStorage.getItem("jp-contest-judge") ?? "";
@@ -304,6 +320,29 @@ export function JudgingPanel({
 
   return (
     <div className="space-y-3">
+      {!judgeOnly && (
+        <Card className="border-violet-200 bg-violet-50/60 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-black text-violet-900">🔗 심사위원 링크</span>
+            <span className="text-xs text-slate-500">다른 심사위원에게 보내면 PIN 없이 이 심사 화면만 쓸 수 있어요.</span>
+            {!judgeLink ? (
+              <Button className="!px-3 !py-1.5 text-xs" onClick={() => makeJudgeLink(false)}>
+                링크 보기
+              </Button>
+            ) : (
+              <>
+                <code className="max-w-full truncate rounded bg-white px-2 py-1 text-xs">{judgeLink}</code>
+                <Button className="!px-3 !py-1.5 text-xs" onClick={copyJudgeLink}>
+                  {linkCopied ? "복사됨 ✅" : "복사"}
+                </Button>
+                <button type="button" onClick={() => makeJudgeLink(true)} className="text-xs font-bold text-slate-400 underline">
+                  새 링크로 바꾸기
+                </button>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-full bg-slate-200 p-1 text-xs font-bold">
           <button onClick={() => setView("judge")} className={`rounded-full px-4 py-1.5 ${view === "judge" ? "bg-white shadow" : "text-slate-500"}`}>

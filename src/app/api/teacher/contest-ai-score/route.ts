@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { checkTeacherPin } from "../../_lib/auth";
+import { checkJudgeToken, checkTeacherPin } from "../../_lib/auth";
 import { CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
 import { generateJson } from "@/lib/gemini";
 import { stripMarkdown } from "@/lib/plain-text";
@@ -29,12 +29,12 @@ ${CONTEST_RUBRIC.map((r) => `- ${r.id} (${r.label}, 상 ${r.scores.high}/중 ${r
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  if (!checkTeacherPin(body.pin)) {
-    return NextResponse.json({ ok: false, error: "PIN이 올바르지 않습니다." }, { status: 401 });
-  }
   const { sessionCode, studentId, projectId } = body as Record<string, string>;
   if (!isContestLab(sessionCode) || !studentId || !projectId) {
     return NextResponse.json({ ok: false, error: "잘못된 요청입니다." }, { status: 400 });
+  }
+  if (!checkTeacherPin(body.pin) && !(await checkJudgeToken(sessionCode, body.pin))) {
+    return NextResponse.json({ ok: false, error: "PIN 또는 심사위원 링크가 올바르지 않습니다." }, { status: 401 });
   }
 
   try {

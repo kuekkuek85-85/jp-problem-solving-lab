@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { checkTeacherPin } from "../../_lib/auth";
+import { checkJudgeToken, checkTeacherPin } from "../../_lib/auth";
+import { randomBytes } from "crypto";
 import { CONTEST_JUDGES, CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
 import { pingProvider } from "@/lib/gemini";
 import { loadChatLog } from "@/lib/chat-log-store";
@@ -10,14 +11,32 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  if (!checkTeacherPin(body.pin)) {
-    return NextResponse.json({ ok: false, error: "PIN이 올바르지 않습니다." }, { status: 401 });
-  }
   const sessionCode: string = body.sessionCode;
   if (!isContestLab(sessionCode)) {
     return NextResponse.json({ ok: false, error: "대회 세션이 아닙니다." }, { status: 400 });
   }
+  // 교사 PIN = 모든 동작. 심사위원 링크 토큰 = 심사 관련 동작(점수 보기·저장, 작품 상세, 링크 확인)만.
+  const isTeacher = checkTeacherPin(body.pin);
+  const JUDGE_ACTIONS = new Set(["scores", "saveScore", "entry", "judgeCheck"]);
+  if (!isTeacher && !(JUDGE_ACTIONS.has(body.action) && (await checkJudgeToken(sessionCode, body.pin)))) {
+    return NextResponse.json({ ok: false, error: "PIN 또는 심사위원 링크가 올바르지 않습니다." }, { status: 401 });
+  }
   const db = getAdminDb();
+
+  if (body.action === "judgeCheck") return NextResponse.json({ ok: true });
+  // 심사위원 링크 발급·확인·폐기(교사 전용)
+  if (body.action === "judgeLink") {
+    const ref = db.doc(`sessions/${sessionCode}/judgeAuth/link`);
+    const cur = (await ref.get()).data()?.token as string | undefined;
+    if (cur && !body.renew) return NextResponse.json({ ok: true, token: cur });
+    const token = randomBytes(18).toString("base64url");
+    await ref.set({ token, createdAt: Date.now() });
+    return NextResponse.json({ ok: true, token });
+  }
+  if (body.action === "judgeLinkRevoke") {
+    await db.doc(`sessions/${sessionCode}/judgeAuth/link`).delete();
+    return NextResponse.json({ ok: true });
+  }
 
   if (body.action === "aiToggle") {
     await db.doc(`sessions/${sessionCode}`).set({ aiEnabled: !!body.enabled }, { merge: true });

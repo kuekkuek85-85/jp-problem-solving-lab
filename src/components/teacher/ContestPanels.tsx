@@ -530,9 +530,14 @@ function EntryDetail({
             한 줄 소개: {prd.oneLiner || "-"}
             <br />사용자: {prd.usersNote || "-"}
             <br />핵심 기능: {prd.coreFeatures.filter(Boolean).join(" / ") || "-"}
-            <br />화면: {prd.screen || "-"}
-            <br />수용 기준: <span className="whitespace-pre-line">{prd.acceptanceCriteria || "-"}</span>
-            <br />윤리: 🔒{prd.ethicsCheck?.privacy?.note || "-"} ©️{prd.ethicsCheck?.copyright?.note || "-"} 🤝{prd.ethicsCheck?.fairness?.note || "-"}
+            <br />화면 묘사: {prd.screen || "-"}
+            {prd.niceToHave && (<><br />있으면 좋은 기능: {prd.niceToHave}</>)}
+            {prd.dataToStore && (<><br />저장할 정보: {prd.dataToStore}</>)}
+            {/* 대회 설계도에서 뺀 항목(수용 기준·윤리)은 적혀 있을 때만 보인다 */}
+            {prd.acceptanceCriteria?.trim() && (<><br />수용 기준: <span className="whitespace-pre-line">{prd.acceptanceCriteria}</span></>)}
+            {(prd.ethicsCheck?.privacy?.note || prd.ethicsCheck?.copyright?.note || prd.ethicsCheck?.fairness?.note) && (
+              <><br />윤리: 🔒{prd.ethicsCheck?.privacy?.note || "-"} ©️{prd.ethicsCheck?.copyright?.note || "-"} 🤝{prd.ethicsCheck?.fairness?.note || "-"}</>
+            )}
           </Section>
           <Section title="AI 검토 Q&A">
             {(project.grillme?.questions ?? []).length === 0

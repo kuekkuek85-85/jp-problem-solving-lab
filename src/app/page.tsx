@@ -13,7 +13,8 @@ import { Button, Card, Input } from "@/components/ui";
 // import { WelcomePopup } from "@/components/WelcomePopup";
 
 export default function LandingPage() {
-  const [tab, setTab] = useState<"student" | "teacher">("student");
+  // 대회 심사 기간: 첫 화면은 연구소장(교사) 탭이 기본(학생은 「연구원(학생)」을 눌러 입장).
+  const [tab, setTab] = useState<"student" | "teacher">("teacher");
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">

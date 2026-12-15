@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { CONTEST_JUDGES, CONTEST_RUBRIC, CONTEST_USE_VIBE_STUDIO, SEED_REQUESTS_CONTEST, SEED_SLIDES_CONTEST } from "@/lib/constants";
+import { CONTEST_JUDGE_AI_LENS, CONTEST_JUDGES, CONTEST_RUBRIC, CONTEST_USE_VIBE_STUDIO, SEED_REQUESTS_CONTEST, SEED_SLIDES_CONTEST } from "@/lib/constants";
 import { quickA11yCheck } from "@/lib/a11y-check";
 import type { ContestScoreDoc, ProjectDoc, RequestDoc, SessionDoc, StudentDoc, SubmissionSummaryDoc, VibeLogDoc } from "@/lib/types";
 import { Button, Card, Textarea } from "@/components/ui";
@@ -297,6 +297,8 @@ export function JudgingPanel({
   const [scores, setScores] = useState<ContestScoreDoc[]>([]);
   const [aiScores, setAiScores] = useState<Record<string, AiScore>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  // 심사위원별 관점이 있으면 그 심사위원 전용 AI 제안만, 없으면 공통 제안을 쓴다.
+  const aiFor = (pid: string): AiScore | null => (CONTEST_JUDGE_AI_LENS[judge] ? aiScores[`${pid}__${judge}`] ?? null : aiScores[pid] ?? null);
 
   // 점수는 PIN 서버 경유로 읽는다(15초마다 갱신 — 다른 심사위원 점수 반영).
   async function refresh() {
@@ -385,7 +387,7 @@ export function JudgingPanel({
                     <span className="text-[11px] font-bold">{mine ? <span className="text-emerald-600">✅ {mine.total}</span> : <span className="text-slate-300">미심사</span>}</span>
                   </div>
                   <p className="truncate text-xs text-slate-500">{s.oneLiner}</p>
-                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · {s.chatLogLength || s.chatLog ? `채팅 기록 ${(s.chatLogLength ?? s.chatLog?.length ?? 0).toLocaleString()}자` : `AI 요청 ${s.vibeCount ?? 0}회`}{aiScores[s.projectId] ? " · 🤖1차" : ""}</p>
+                  <p className="text-[10px] text-slate-400">심사 {count}/{CONTEST_JUDGES.length} · {s.chatLogLength || s.chatLog ? `채팅 기록 ${(s.chatLogLength ?? s.chatLog?.length ?? 0).toLocaleString()}자` : `AI 요청 ${s.vibeCount ?? 0}회`}{aiFor(s.projectId) ? " · 🤖1차" : ""}</p>
                 </button>
               );
             })}
@@ -401,7 +403,7 @@ export function JudgingPanel({
                 sub={sel}
                 judge={judge}
                 myScore={scores.find((x) => x.projectId === sel.projectId && x.judge === judge) ?? null}
-                aiScore={aiScores[sel.projectId] ?? null}
+                aiScore={aiFor(sel.projectId)}
                 onChanged={refresh}
               />
             )}
@@ -486,7 +488,7 @@ function EntryDetail({
       const res = await fetch("/api/teacher/contest-ai-score", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionCode, pin, studentId: sub.studentId, projectId: sub.projectId }),
+        body: JSON.stringify({ sessionCode, pin, studentId: sub.studentId, projectId: sub.projectId, judge }),
       });
       const d = await res.json().catch(() => ({ ok: false, error: "응답 오류" }));
       if (!d.ok) setAiErr(d.error ?? "실패");
@@ -604,11 +606,19 @@ function EntryDetail({
           <p className="font-black">🧑‍⚖️ 채점 {judge ? `— ${CONTEST_JUDGES.find((j) => j.id === judge)?.name}` : "(위에서 심사위원 선택)"}</p>
           <div className="flex items-center gap-2">
             {aiScore && <span className="text-[11px] text-slate-400">🤖 AI 1차 제안 {new Date(aiScore.createdAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</span>}
-            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={aiBusy} onClick={runAi}>
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" disabled={aiBusy || !judge} onClick={runAi}>
               {aiBusy ? "AI 분석 중…" : aiScore ? "🤖 AI 1차 채점 다시" : "🤖 AI 1차 채점"}
             </Button>
+            {aiScore && (
+              <Button className="!px-3 !py-1.5 text-xs" onClick={() => setLevels({ ...aiScore.levels })} title="AI 제안을 상·중·하에 채운 뒤 직접 고쳐 저장하세요">
+                🤖 제안 적용
+              </Button>
+            )}
           </div>
         </div>
+        {judge && CONTEST_JUDGE_AI_LENS[judge] && (
+          <p className="mb-2 text-[11px] text-slate-500">🤖 {CONTEST_JUDGES.find((j) => j.id === judge)?.name} 심사위원 관점으로 채점: {CONTEST_JUDGE_AI_LENS[judge].label}</p>
+        )}
         {aiErr && <p className="mb-2 text-xs font-bold text-red-600">{aiErr}</p>}
         {aiScore?.summary && <p className="mb-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-800">🤖 {aiScore.summary} (참고용 — 최종 판단은 심사위원)</p>}
         <div className="space-y-2">

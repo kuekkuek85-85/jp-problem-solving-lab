@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { checkJudgeToken, checkTeacherPin } from "../../_lib/auth";
-import { CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
+import { CONTEST_JUDGE_AI_LENS, CONTEST_RUBRIC, isContestLab } from "@/lib/constants";
 import { generateJson } from "@/lib/gemini";
 import { stripMarkdown } from "@/lib/plain-text";
 import { loadChatLog } from "@/lib/chat-log-store";
@@ -62,11 +62,15 @@ export async function POST(req: Request) {
       ...logs.map((l) => `- ${l.n}. 요청: ${l.prompt.slice(0, 400)}\n  학생 검토 메모: ${l.review?.trim() ? l.review.slice(0, 400) : "(없음)"}`),
       `[출처] ${p.submission?.sources || "-"}`,
       `[검토·개선 요약] ${p.submission?.reviewNote || "-"}`,
+      `[오늘 대회 후기] ${p.submission?.contestReview || "-"}`,
       `[최종 HTML(발췌)]\n${String(p.submission?.html ?? p.vibeCurrentHtml ?? "").slice(0, 14000) || "(없음)"}`,
     ];
 
+    // 심사위원별 관점이 있으면 그 관점으로 따로 채점해 따로 저장한다.
+    const judge = typeof body.judge === "string" ? body.judge : "";
+    const lens = CONTEST_JUDGE_AI_LENS[judge];
     const result = await generateJson<{ levels?: Record<string, string>; reasons?: Record<string, string>; summary?: string }>(
-      SYSTEM,
+      lens ? `${SYSTEM}\n\n${lens.prompt}` : SYSTEM,
       `다음은 한 참가 학생의 대회 기록이다(비식별). 기준별 1차 채점 제안을 JSON으로 만들어라.\n\n${lines.join("\n")}`,
       { provider: "openai", maxOutputTokens: 6000 }
     );
@@ -77,8 +81,8 @@ export async function POST(req: Request) {
       levels[r.id] = lv === "high" || lv === "mid" || lv === "low" ? lv : "mid";
       reasons[r.id] = stripMarkdown(String(result.reasons?.[r.id] ?? "")).slice(0, 400);
     }
-    const doc = { projectId, studentId, levels, reasons, summary: stripMarkdown(String(result.summary ?? "")).slice(0, 400), createdAt: Date.now() };
-    await db.doc(`sessions/${sessionCode}/aiScores/${projectId}`).set(doc);
+    const doc = { projectId, studentId, judge: lens ? judge : null, levels, reasons, summary: stripMarkdown(String(result.summary ?? "")).slice(0, 400), createdAt: Date.now() };
+    await db.doc(`sessions/${sessionCode}/aiScores/${lens ? `${projectId}__${judge}` : projectId}`).set(doc);
     return NextResponse.json({ ok: true, ...doc });
   } catch (e) {
     console.error("[contest-ai-score] failed:", e);

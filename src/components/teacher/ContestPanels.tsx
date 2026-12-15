@@ -296,6 +296,7 @@ export function JudgingPanel({
   const [view, setView] = useState<"judge" | "result">("judge");
   const [scores, setScores] = useState<ContestScoreDoc[]>([]);
   const [aiScores, setAiScores] = useState<Record<string, AiScore>>({});
+  const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   // 심사위원별 관점이 있으면 그 심사위원 전용 AI 제안만, 없으면 공통 제안을 쓴다.
   const aiFor = (pid: string): AiScore | null => (CONTEST_JUDGE_AI_LENS[judge] ? aiScores[`${pid}__${judge}`] ?? null : aiScores[pid] ?? null);
@@ -306,6 +307,7 @@ export function JudgingPanel({
     if (d.ok) {
       setScores(d.scores as ContestScoreDoc[]);
       setAiScores(d.aiScores as Record<string, AiScore>);
+      setRoster((d.roster as RosterEntry[]) ?? []);
     }
   }
   useEffect(() => {
@@ -366,7 +368,10 @@ export function JudgingPanel({
       </div>
 
       {view === "result" ? (
-        <ResultTable submissions={ordered} scores={scores} studentNo={studentNo} />
+        <>
+          <ResultTable submissions={ordered} scores={scores} studentNo={studentNo} roster={roster} />
+          {!judgeOnly && <RosterEditor sessionCode={sessionCode} pin={pin} roster={roster} onSaved={refresh} />}
+        </>
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[280px_1fr]">
           <Card className="max-h-[75vh] overflow-y-auto !p-2">
@@ -669,33 +674,92 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+type RosterEntry = { no: string; name: string };
+
+// 참가 신청 명단 붙여넣기(학번 이름 — 한 줄에 한 명, 엑셀 복사 가능). 교사만.
+function RosterEditor({ sessionCode, pin, roster, onSaved }: { sessionCode: string; pin: string; roster: RosterEntry[]; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const parsed = text
+    .split(/\r?\n/)
+    .map((line) => {
+      const no = line.match(/\b(\d{5})\b/)?.[1] ?? "";
+      const name = line.replace(/\d+/g, " ").split(/\s+/).find((w) => /^[가-힣]{2,5}$/.test(w)) ?? "";
+      return { no, name };
+    })
+    .filter((x) => x.no && x.name);
+  async function save() {
+    const d = await contestApi(sessionCode, pin, { action: "saveRoster", entries: parsed });
+    if (d.ok) {
+      setOpen(false);
+      setText("");
+      onSaved();
+    } else alert(d.error ?? "저장하지 못했어요.");
+  }
+  return (
+    <Card className="mt-3 text-sm">
+      <button type="button" onClick={() => setOpen(!open)} className="font-bold text-slate-600">
+        {open ? "▾" : "▸"} 참가 신청 명단 {roster.length ? `(${roster.length}명 등록됨)` : "(미등록)"}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-slate-500">한 줄에 한 명씩 「학번 이름」을 붙여넣으세요(엑셀 표 복사 가능, 전화번호 등 다른 칸은 무시). 저장하면 기존 명단을 바꿔요.</p>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} className="w-full rounded-lg border border-slate-200 p-2 text-xs" placeholder={"10310 홍길동\n10325 김철수"} />
+          <Button className="!px-3 !py-1.5 text-xs" disabled={!parsed.length} onClick={save}>
+            {parsed.length}명 저장
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ResultTable({
   submissions,
   scores,
   studentNo,
+  roster,
 }: {
   submissions: SubmissionSummaryDoc[];
   scores: ContestScoreDoc[];
   studentNo: (id: string) => string;
+  roster: RosterEntry[];
 }) {
-  const rows = submissions
-    .map((s) => {
-      const mine = scores.filter((x) => x.projectId === s.projectId);
+  type Row = { key: string; no: string; name: string; oneLiner: string; byJudge: Record<string, number | null>; avg: number | null; n: number; absent: boolean };
+  const scored: (Row & { s: SubmissionSummaryDoc })[] = submissions.map((s) => {
+    const mine = scores.filter((x) => x.projectId === s.projectId);
+    const byJudge: Record<string, number | null> = {};
+    CONTEST_JUDGES.forEach((j) => (byJudge[j.id] = mine.find((x) => x.judge === j.id)?.total ?? null));
+    const vals = Object.values(byJudge).filter((v): v is number => v !== null);
+    const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    return { s, key: s.projectId, no: studentNo(s.studentId), name: s.studentName, oneLiner: s.oneLiner, byJudge, avg, n: vals.length, absent: false };
+  });
+  // 명단이 있으면: 명단의 학생만 집계(테스트 제출 제외), 제출하지 않은 신청자는 불참 0점.
+  // 학번이 달라도(로그인 학번 실수) 이름이 같으면 같은 학생으로 본다.
+  let all: Row[] = scored;
+  if (roster.length) {
+    const used = new Set<string>();
+    all = roster.map((r) => {
+      const hit = scored.find((x) => !used.has(x.key) && (x.no === r.no || x.s.studentId === r.no)) ?? scored.find((x) => !used.has(x.key) && x.name === r.name);
+      if (hit) {
+        used.add(hit.key);
+        return { ...hit, no: r.no, name: r.name };
+      }
       const byJudge: Record<string, number | null> = {};
-      CONTEST_JUDGES.forEach((j) => (byJudge[j.id] = mine.find((x) => x.judge === j.id)?.total ?? null));
-      const vals = Object.values(byJudge).filter((v): v is number => v !== null);
-      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      return { s, byJudge, avg, n: vals.length };
-    })
-    .sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+      CONTEST_JUDGES.forEach((j) => (byJudge[j.id] = 0));
+      return { key: `absent-${r.no}`, no: r.no, name: r.name, oneLiner: "불참(미제출)", byJudge, avg: 0, n: 0, absent: true };
+    });
+  }
+  const rows = all.sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  const absentCount = rows.filter((r) => r.absent).length;
 
-  // 수상 인원: 참가자 수의 20% 이내 → 금:은:동 ≈ 1:2:3 제안(최종 결정은 심사위원)
+  // 수상 인원: 참가 신청자 수의 20% 이내 → 금:은:동 ≈ 1:2:3 제안(최종 결정은 심사위원)
   const quota = Math.max(1, Math.floor(rows.length * 0.2));
   const gold = Math.max(1, Math.round(quota / 6));
   const silver = Math.max(0, Math.round((quota * 2) / 6));
   const bronze = Math.max(0, quota - gold - silver);
   const medal = (i: number, r: (typeof rows)[number]) => {
-    if (r.avg === null) return "";
+    if (r.avg === null || r.absent) return "";
     if (i < gold) return "🥇 금";
     if (i < gold + silver) return "🥈 은";
     if (i < gold + silver + bronze) return "🥉 동";
@@ -706,9 +770,9 @@ function ResultTable({
     const head = ["순위", "학번", "이름", "작품", ...CONTEST_JUDGES.map((j) => j.name), "평균", "심사 수", "수상(제안)"];
     const lines = rows.map((r, i) => [
       i + 1,
-      studentNo(r.s.studentId),
-      r.s.studentName,
-      r.s.oneLiner,
+      r.no,
+      r.name,
+      r.oneLiner,
       ...CONTEST_JUDGES.map((j) => r.byJudge[j.id] ?? ""),
       r.avg === null ? "" : r.avg.toFixed(2),
       r.n,
@@ -730,7 +794,7 @@ function ResultTable({
     <Card>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600">
-          참가 {rows.length}명 · 수상 제안 {quota}명(20% 이내) = 금 {gold} · 은 {silver} · 동 {bronze} <span className="text-slate-400">(평균 점수 순 · 최종 결정은 심사위원)</span>
+          {roster.length ? `신청 ${rows.length}명(불참 ${absentCount}명 0점)` : `참가 ${rows.length}명`} · 수상 제안 {quota}명(20% 이내) = 금 {gold} · 은 {silver} · 동 {bronze} <span className="text-slate-400">(평균 점수 순 · 최종 결정은 심사위원)</span>
         </p>
         <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={downloadCsv}>
           ⬇️ CSV 다운로드
@@ -754,12 +818,12 @@ function ResultTable({
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={r.s.projectId} className="border-t border-slate-100">
+              <tr key={r.key} className={`border-t border-slate-100 ${r.absent ? "text-slate-400" : ""}`}>
                 <td className="py-1.5 pr-3 font-bold">{r.avg === null ? "-" : i + 1}</td>
                 <td className="py-1.5 pr-3 font-bold">
-                  {r.s.studentName} <span className="text-xs font-normal text-slate-400">{studentNo(r.s.studentId)}</span>
+                  {r.name} <span className="text-xs font-normal text-slate-400">{r.no}</span>
                 </td>
-                <td className="max-w-[220px] truncate py-1.5 pr-3 text-slate-600">{r.s.oneLiner}</td>
+                <td className="max-w-[220px] truncate py-1.5 pr-3 text-slate-600">{r.oneLiner}</td>
                 {CONTEST_JUDGES.map((j) => (
                   <td key={j.id} className="py-1.5 pr-3">
                     {r.byJudge[j.id] ?? <span className="text-slate-300">-</span>}

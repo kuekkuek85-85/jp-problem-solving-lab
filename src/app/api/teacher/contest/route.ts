@@ -55,6 +55,15 @@ export async function POST(req: Request) {
     const count = (await db.collection(`sessions/${sessionCode}/canvaAccounts`).count().get()).data().count;
     return NextResponse.json({ ok: true, saved: clean.length, count });
   }
+  // 대회 참가 신청 명단(학번·이름) — 결과 집계에서 불참자 0점·수상 인원(20%) 기준으로 쓴다.
+  if (body.action === "saveRoster") {
+    const list = Array.isArray(body.entries) ? body.entries : [];
+    const entries = list
+      .map((x: Record<string, unknown>) => ({ no: String(x.no ?? "").trim(), name: String(x.name ?? "").trim() }))
+      .filter((x: { no: string; name: string }) => /^\d{5}$/.test(x.no) && x.name);
+    await db.doc(`sessions/${sessionCode}/contestRoster/list`).set({ entries, updatedAt: Date.now() });
+    return NextResponse.json({ ok: true, count: entries.length });
+  }
   if (body.action === "canvaAccountCount") {
     const count = (await db.collection(`sessions/${sessionCode}/canvaAccounts`).count().get()).data().count;
     return NextResponse.json({ ok: true, count });
@@ -65,13 +74,14 @@ export async function POST(req: Request) {
   }
   // 심사 점수·AI 1차 채점 목록(점수는 PIN 있는 서버에서만 읽고 쓴다 — 참가자 위·변조 방지)
   if (body.action === "scores") {
-    const [scores, ai] = await Promise.all([
+    const [scores, ai, roster] = await Promise.all([
       db.collection(`sessions/${sessionCode}/scores`).get(),
       db.collection(`sessions/${sessionCode}/aiScores`).get(),
+      db.doc(`sessions/${sessionCode}/contestRoster/list`).get(),
     ]);
     const aiScores: Record<string, unknown> = {};
     ai.docs.forEach((d) => (aiScores[d.id] = d.data()));
-    return NextResponse.json({ ok: true, scores: scores.docs.map((d) => d.data()), aiScores });
+    return NextResponse.json({ ok: true, scores: scores.docs.map((d) => d.data()), aiScores, roster: roster.data()?.entries ?? [] });
   }
   if (body.action === "saveScore") {
     const { projectId, studentId, judge, levels, comment } = body;
